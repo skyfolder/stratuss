@@ -43,6 +43,11 @@ Lab._={TESTS:()=>TESTS,HOOK,R,CX,S:()=>S,P:()=>P,cur:()=>cur,view:()=>view,show:
 
 function stream(id){return S[id]||(S[id]={order:Object.keys(S).length,log:[],missions:{},snaps:[],ai:[],quiz:{tries:0,done:false},reflect:'',complete:false,cx:{},memoDraft:'',refDraft:''})}
 const hud=()=>{$('#xp').textContent='XP '+XP;$('#who').textContent=P?`탐험가 ${P.nick}`:'탐험가 등록 전'};
+/* 이름 뒤 조사: 받침이 있으면 '아', 없으면 '야' */
+/* 받침에 맞춰 조사 붙이기: jo('바람','와과') → '바람과', jo('엘니뇨','을를') → '엘니뇨를', jo('바다','으로로') → '바다로' */
+const jo=(w,pair)=>{w=String(w);const c=w.charCodeAt(w.length-1),h=c>=0xAC00&&c<=0xD7A3,f=h?(c-0xAC00)%28:0;
+  if(pair==='으로로')return w+(h&&f&&f!==8?'으로':'로');const [a,b]=pair==='와과'?['과','와']:[pair[0],pair[1]];return w+(h&&f?a:b)};
+const call=n=>{const c=n.charCodeAt(n.length-1);return c>=0xAC00&&c<=0xD7A3?n+((c-0xAC00)%28?'아':'야'):n};
 const addXP=(n,msg)=>{XP+=n;hud();toast(`+${n} XP · ${msg}`)};
 
 function show(v){
@@ -50,27 +55,38 @@ function show(v){
   view=v;document.body.dataset.v=v;
   $('#fab').hidden=v!=='node';
   renderResume();
-  ['start','pick','node','soon','parent','test'].forEach(k=>$('#v-'+k).hidden=k!==v);
-  document.querySelectorAll('.steps span').forEach(s=>s.classList.toggle('on',s.dataset.s===(v==='soon'?'pick':v)));
+  ['start','pick','pre','node','soon','parent','test'].forEach(k=>$('#v-'+k).hidden=k!==v);
+  document.querySelectorAll('.steps span').forEach(s=>s.classList.toggle('on',s.dataset.s===(v==='soon'||v==='pre'?'pick':v)));
   window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
 }
 
-/* ---------- onboarding ---------- */
-const EG=['올겨울은 왜 이렇게 따뜻해?','바다가 뜨거워지면 무슨 일이?','헐크는 어떻게 초록 거인이 됐지?','투명인간이 진짜 될 수 있을까?','방귀는 왜 나올까'];
+/* ---------- onboarding: 이름·학년 → 준비된 질문 고르기 → (없으면) 관심 키워드 ---------- */
+const EG=['바다','날씨','바람','공룡','DNA','거인','빛','투명','우주','동물','몸','번개'];
 function bindIntro(){
   $('#eg').innerHTML=EG.map(t=>`<button type="button" class="chip">${t}</button>`).join('');
-  $('#eg').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const c=$('#cur');c.value=(c.value?c.value.trim()+' ':'')+b.textContent;c.focus()};
+  $('#eg').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;$('#kw').value=b.textContent;findKw()};
+  $('#kwForm').addEventListener('submit',e=>{e.preventDefault();findKw()});
   $('#intro').addEventListener('submit',e=>{
     e.preventDefault();
     const nick=$('#nick').value.trim();
-    if(!nick){$('#err').textContent='별명을 적어 주세요.';$('#nick').focus();return}
+    if(!nick){$('#err').textContent='이름을 적어 주세요.';$('#nick').focus();return}
     $('#err').textContent='';
-    let age=+$('#age').value||null;
-    const bd=$('#bday').value;
-    if(bd){const [y,m,d]=bd.split('-').map(Number),n=new Date();let a=n.getFullYear()-y;if(n.getMonth()+1<m||(n.getMonth()+1===m&&n.getDate()<d))a--;if(a>0&&a<30)age=a}
-    P={nick,grade:$('#grade').value,age,cur:$('#cur').value.trim()};
+    P={nick,grade:$('#grade').value,cur:'',skipPre:{},preFor:{},kwFor:{}};
     hud();renderPick();show('pick');
   });
+}
+function findKw(){
+  const k=$('#kw').value.trim();if(!k){$('#kwErr').textContent='관심 있는 낱말을 하나 적어 주세요.';$('#kw').focus();return}
+  $('#kwErr').textContent='';P.cur=k;
+  const recs=recommend(k,P.grade).filter(r=>!r.fill),lv=lvOf(P.grade);
+  $('#kwRes').innerHTML=`<p class="from" style="margin:12px 0 0">${esc(jo('‘'+k,'와과').replace(/(과|와)$/,'’$1'))} ${recs.some(r=>r.hits.length)?'연결된 질문을 찾았어요. 하나를 골라 볼까?':'딱 맞는 질문은 아직 없어요. 대신 이런 질문은 어때?'}</p><div class="cards">${recs.map(r=>card(r,lv)).join('')}</div>`;
+  $('#kwRes').scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'});
+}
+function card(r,lv,top){
+  const why=r.hits&&r.hits.length?`연결된 말: ${r.hits.slice(0,3).map(h=>`‘${esc(h)}’`).join(' ')}`:r.hot?'지금 뉴스에 나오는 화제의 질문':r.q.pre&&r.q.pre.length?`먼저 ‘${esc((R[r.q.pre[0]]||{}).short||'')}’${jo((R[r.q.pre[0]]||{}).short||'','을를').slice(-1)} 알면 더 쉬워요`:'';
+  return `<button type="button" class="qc ${ar(r.q)[0]}${top?' top':''}" data-id="${r.q.id}">${icon(r.q)}
+    <span class="meta"><span class="tag">${esc(r.q.area)}</span>${r.q.live?'<span class="tag w">실험실 열림</span>':'<span class="tag m">준비 중</span>'}${r.q.lv==='m'&&lv==='e'?'<span class="tag m">중학생 도전</span>':''}</span>
+    <span class="q">${esc(r.q.q)}</span>${why?`<span class="why">${why}</span>`:''}<span class="go">${r.q.live?'탐험하기':'미리 보기'} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>`;
 }
 
 /* ---------- recommendation (keyword match over the registry) ---------- */
@@ -86,16 +102,10 @@ function recommend(text,grade){
   return got;
 }
 function renderPick(){
-  const recs=recommend(P.cur,P.grade),lv=lvOf(P.grade);
-  $('#pickTitle').textContent=`${P.nick}님의 호기심과 연결된 질문`;
-  $('#pickSub').textContent=P.cur?`“${P.cur.length>60?P.cur.slice(0,60)+'…':P.cur}”에서 찾은 질문이에요. 하나를 골라 탐험을 시작하세요.`:'호기심을 적지 않아서 학년에 맞는 질문을 골랐어요. 하나를 골라 보세요.';
-  $('#picks').innerHTML=recs.map((r,i)=>{
-    const why=r.hits.length?`연결된 말: ${r.hits.slice(0,3).map(h=>`‘${esc(h)}’`).join(' ')}`:r.hot?'지금 뉴스에 나오는 화제의 질문':'학년에 맞춘 추천';
-    return `<button type="button" class="qc ${ar(r.q)[0]}${i===0?' top':''}" data-id="${r.q.id}">${icon(r.q)}
-      <span class="meta"><span class="tag">${esc(r.q.area)}</span>${r.q.live?'<span class="tag w">실험실 열림</span>':'<span class="tag m">준비 중</span>'}${r.q.lv==='m'&&lv==='e'?'<span class="tag m">중학생 도전</span>':''}</span>
-      <span class="q">${esc(r.q.q)}</span><span class="why">${why}</span><span class="go">${r.q.live?'탐험하기':'미리 보기'} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>`}).join('');
-  const young=(P.age&&P.age<14)||['e5','e6','m1'].includes(P.grade);
-  $('#minor').textContent=young?'실서비스라면 이 단계에서 보호자 동의를 확인해요(만 14세 미만). 이 데모는 아무것도 저장하지 않아요.':'';
+  const lv=lvOf(P.grade);
+  $('#pickTitle').textContent=`${call(P.nick)}, 어떤 질문이 제일 궁금해?`;
+  const lives=ORDER.map(id=>R[id]).filter(m=>m.live).sort((a,b)=>(b.featured?1:0)-(a.featured?1:0));
+  $('#picks').innerHTML=lives.map((m,i)=>card({q:m},lv,i===0)).join('');
   renderAtlas();
 }
 function renderAtlas(){
@@ -104,10 +114,25 @@ function renderAtlas(){
     areas.map(a=>`<div class="ar"><b>${esc(a)}</b><div class="dots">${ORDER.filter(id=>R[id].area===a).map(id=>{const m=R[id],dn=S[id]&&S[id].complete;
       return m.live?`<button type="button" class="d live${dn?' done':''}" data-id="${id}">${esc(m.short||m.q)}</button>`:`<span class="d">${esc(m.short||m.q)}</span>`}).join('')}</div></div>`).join('');
 }
-function choose(id){const m=R[id];if(!m)return;if(m.live)openNode(id);else{$('#soonQ').textContent=m.q;
+function choose(id){const m=R[id];if(!m)return;if(m.live){if(!askPre(id))openNode(id)}else{$('#soonQ').textContent=m.q;
   const lives=ORDER.filter(i=>R[i].live);
   $('#soonBtns').innerHTML=lives.map(i=>`<button class="btn" type="button" data-id="${i}">${esc(R[i].short||'열린 노드')} 노드 탐험하기</button>`).join('')+`<button class="btn alt" type="button" data-back="1">추천 질문으로 돌아가기</button>`;
   show('soon')}}
+
+/* ---------- 선수 노드 유도: 노드의 pre:[...] 가운데 아직 안 끝낸 것이 있으면 먼저 물어본다 ---------- */
+function pendingPre(id){const m=R[id];return (m.pre||[]).find(p=>R[p]&&R[p].live&&!(S[p]&&S[p].quiz.done))}
+function askPre(id){
+  const p=pendingPre(id);if(!p||P.skipPre[id])return false;
+  const m=R[id],pm=R[p],pt=m.preText||{};
+  $('#preQ').textContent=pt.q||`‘${m.short}’${jo(m.short,'을를').slice(-1)} 이해하려면 ‘${pm.short}’${jo(pm.short,'을를').slice(-1)} 먼저 알면 좋아요. ${pm.short}부터 알아볼까?`;
+  $('#preTxt').textContent=pt.why||'';
+  $('#preYes').textContent=pt.yes||`좋아, ${pm.short}부터 알아볼래`;
+  $('#preNo').textContent=pt.no||`괜찮아, 이미 알아. 바로 ${m.short}로 갈래`;
+  $('#preNote').textContent=`${pm.short} 탐험을 마치면 ‘${m.short}’로 돌아오는 버튼이 생겨요.`;
+  $('#preYes').onclick=()=>{P.preFor[p]=id;stream(p).log.push({t:hhmm(),x:`‘${m.short}’${jo(m.short,'을를').slice(-1)} 이해하려고 먼저 탐구하기로 함`});openNode(p)};
+  $('#preNo').onclick=()=>{P.skipPre[id]=1;openNode(id);stream(id).log.push({t:hhmm(),x:`‘${pm.short}’${jo(pm.short,'은는').slice(-1)} 이미 안다고 하고 바로 시작`});toast(pt.noToast||'좋아! 기본 개념은 이미 안다고 믿고 본론으로 갈게요')};
+  show('pre');$('#preYes').focus();return true;
+}
 
 /* ---------- node frame ---------- */
 function openNode(id){
@@ -115,7 +140,9 @@ function openNode(id){
   const m=R[id],st=stream(id);cur=id;
   $('#nTags').innerHTML=(m.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')+`<span class="tag w">${lvOf(P.grade)==='m'?'중학생 단계':'초등 단계'}</span>`;
   $('#nQ').textContent=m.q;
-  $('#nFrom').textContent=P.cur?`${P.nick}님이 궁금해한 “${P.cur.length>40?P.cur.slice(0,40)+'…':P.cur}”에서 출발했어요.`:`${P.nick}님, 이 질문부터 탐험해 볼까요?`;
+  const back=P.preFor[id]&&R[P.preFor[id]];
+  $('#nFrom').innerHTML=back?`<span class="prebanner"><i class="fa-solid fa-route" aria-hidden="true"></i> ‘${esc(back.short)}’${jo(back.short,'을를').slice(-1)} 이해하기 위한 준비 탐험이에요. 퀴즈까지 마치면 ‘${esc(back.short)}’${jo(back.short,'으로로').replace(back.short,'')} 돌아가는 버튼이 열려요. <button type="button" class="linkbtn" data-ret="${esc(P.preFor[id])}">지금 바로 ${esc(jo(back.short,'으로로'))} 가기</button></span>`
+    :esc(`${call(P.nick)}, ${m.hello||'이 질문을 같이 탐험해 볼까?'}`);
   if(!st.log.length)st.log.push({t:hhmm(),x:`‘${m.q}’ 탐구 시작`});
   show('node');
   const el=$('#mod');el.innerHTML='';
@@ -129,7 +156,7 @@ function openNode(id){
   m.mount(el,ctx);
   linkify(el);
   opens[id]=(opens[id]||0)+1;renderCurious();cheerEnterNode(id);if(HOOK.nodeOpen)HOOK.nodeOpen(id);
-  $('#recN').textContent=st.snaps.length;$('#recMemo').value=st.memoDraft||'';
+  $('#recN').textContent=st.snaps.length;storyify(el);renderRecQs();
   renderMissions();renderAI();renderQuiz(false);renderReflect();
 }
 function renderMissions(){const m=R[cur],st=stream(cur);
@@ -144,7 +171,8 @@ function renderQuiz(anim){const m=R[cur],st=stream(cur),z=m.quiz;
   $('#opts').innerHTML=z.o.map((o,i)=>`<button type="button" class="opt${st.quiz.done&&i===z.a?' ok':''}" data-i="${i}">${esc(o)}</button>`).join('');
   $('#fb').textContent=st.quiz.done?z.why:'정답을 맞히면 다음 질문이 열려요.';
   const nx=(m.next||[]).map(i=>R[i]).filter(Boolean);
-  $('#next').innerHTML=st.quiz.done?`<h3 style="font-size:22px;margin-bottom:4px">다음엔 뭐가 궁금해?</h3><p class="note" style="margin-bottom:12px">이 질문에서 가지를 뻗은 질문들이 열렸어요.</p><div class="cards">${nx.map((q,i)=>q.live
+  const ret=P.preFor[cur]&&R[P.preFor[cur]];
+  $('#next').innerHTML=st.quiz.done?`${ret?`<div class="retcard"><div><small>준비 탐험 끝!</small><b>이제 ‘${esc(ret.short)}’로 돌아가 볼까?</b><span>${esc(ret.q)}</span></div><button type="button" class="btn" data-ret="${esc(P.preFor[cur])}">${esc(ret.short)}로 돌아가기 <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>`:''}<h3 style="font-size:22px;margin-bottom:4px">다음엔 뭐가 궁금해?</h3><p class="note" style="margin-bottom:12px">이 질문에서 가지를 뻗은 질문들이 열렸어요.</p><div class="cards">${nx.map((q,i)=>q.live
       ?`<button type="button" class="qc ${ar(q)[0]}${anim?' pop':''}" data-id="${q.id}" style="animation-delay:${i*.12}s">${icon(q)}<span class="meta"><span class="tag">새로 열림</span><span class="tag w">실험실 열림</span></span><span class="q">${esc(q.q)}</span></button>`
       :`<div class="qc ${ar(q)[0]}${anim?' pop':''}" style="animation-delay:${i*.12}s">${icon(q)}<span class="meta"><span class="tag">새로 열림</span><span class="tag m">준비 중</span></span><span class="q">${esc(q.q)}</span></div>`).join('')}</div><div style="margin-top:14px"><button class="btn alt" type="button" data-pick="1">다른 추천 질문 보기</button></div>`
     :`<h3 style="font-size:22px;color:var(--mute);margin-bottom:10px">다음 질문</h3><div class="cards">${nx.map(()=>`<div class="lock">잠김<br>퀴즈를 풀면 열려요</div>`).join('')}</div>`;
@@ -162,20 +190,52 @@ function figToStatic(svg,n){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(svg.getAttribute('aria-label')||'결과 그림')}">${s}</svg>`;
 }
 let snapN=0;
+/* 탐구 기록장: 노드의 record:[{q, o:[보기]} 또는 {q, starter:'문장 시작', ph:'예시'}] 질문에 고르거나 짧게 답한다 */
+const REC_DEFAULT=[{q:'실험실에서 무엇을 바꿔 봤나요?',starter:'나는',ph:'예: 슬라이더를 오른쪽 끝까지 옮겼다'},{q:'그림에서 무엇이 달라졌나요?',starter:'그랬더니',ph:'예: 색이 빨갛게 바뀌었다'},{q:'내가 예상한 결과와 같았나요?',o:['예상과 같았다','예상과 달랐다','잘 모르겠다']}];
+const recQs=()=>(R[cur].record&&R[cur].record.length?R[cur].record:REC_DEFAULT);
+function renderRecQs(){const st=stream(cur),d=st.recDraft||(st.recDraft={});
+  $('#recQs').innerHTML=recQs().map((r,i)=>`<div class="rq"><b>${i+1}. ${esc(r.q)}</b>${r.o?`<div class="rqo" role="radiogroup" aria-label="${esc(r.q)}">${r.o.map(o=>`<button type="button" class="rchip${d[i]===o?' on':''}" data-ri="${i}" aria-pressed="${d[i]===o}">${esc(o)}</button>`).join('')}</div>`
+    :`<div class="rqs">${r.starter?`<span class="st">${esc(r.starter)}</span>`:''}<input type="text" data-ri="${i}" maxlength="60" placeholder="${esc(r.ph||'짧게 적어요')}" value="${esc(d[i]||'')}" aria-label="${esc(r.q)}"></div>`}</div>`).join('');
+  $('#recHint').textContent='';
+}
 function record(){
   const m=R[cur],st=stream(cur);
   if(!m.snapshot)return;
-  if(st.snaps.length>=4){toast('기록은 4개까지예요. 보고서에는 가장 중요한 결과만 담아요.');return}
+  if(st.snaps.length>=4){toast('기록은 4번까지예요. 가장 중요한 결과만 담아요.');return}
+  const qs=recQs(),d=st.recDraft||{};
+  const answers=qs.map((r,i)=>[r.q,d[i]?(r.starter?`${r.starter} ${d[i]}`:d[i]):'']).filter(a=>a[1]);
+  if(!answers.length){$('#recHint').textContent='질문에 하나 이상 답하면 기록할 수 있어요.';toast('기록장 질문에 먼저 답해 볼까?');return}
   const sn=m.snapshot();
-  const memo=$('#recMemo').value.trim();
-  st.snaps.push({t:hhmm(),title:sn.title,values:sn.values,figs:(sn.figs||[]).map(f=>figToStatic(f,++snapN)),memo});
-  st.log.push({t:hhmm(),x:`결과 기록: ${sn.title}${memo?` (메모: ${memo})`:''}`});
-  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';st.memoDraft='';
-  if(st.snaps.length===1)addXP(20,'첫 탐구 기록!');else toast('보고서에 결과를 담았어요');
+  st.snaps.push({t:hhmm(),title:sn.title,values:sn.values,figs:(sn.figs||[]).map(f=>figToStatic(f,++snapN)),answers});
+  st.log.push({t:hhmm(),x:`결과 기록: ${sn.title} (${answers.map(a=>a[1]).join(' / ')})`});
+  st.recDraft={};renderRecQs();
+  $('#recN').textContent=st.snaps.length;
+  if(st.snaps.length===1)addXP(20,'첫 탐구 기록!');else toast('보고서에 결과를 담았어요. 값을 바꿔 한 번 더 기록해 볼까?');
+}
+
+/* ---------- 이야기 카드: .nd-story 안의 .st 하나가 한 화면. 이전/다음으로 넘긴다 ---------- */
+function storyify(root){
+  root.querySelectorAll('.nd-story').forEach(sb=>{
+    const sl=[...sb.querySelectorAll(':scope>.st')];if(!sl.length)return;let k=0;
+    const nav=document.createElement('div');nav.className='stnav';
+    nav.innerHTML=`<button type="button" class="btn alt" data-sp="-1">← 이전</button><span class="dots">${sl.map((_,i)=>`<i data-sd="${i}"></i>`).join('')}</span><button type="button" class="btn" data-sp="1">다음 →</button>`;
+    sb.appendChild(nav);
+    const go=i=>{k=Math.max(0,Math.min(sl.length-1,i));sl.forEach((x,j)=>x.hidden=j!==k);
+      nav.querySelectorAll('[data-sd]').forEach((d,j)=>d.classList.toggle('on',j<=k));
+      nav.querySelector('[data-sp="-1"]').disabled=k===0;const nx=nav.querySelector('[data-sp="1"]');
+      nx.textContent=k===sl.length-1?(sb.dataset.end||'실험실로 가기 ↓'):'다음 →';nx.dataset.last=k===sl.length-1?'1':''};
+    nav.onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;
+      if(b.dataset.last==='1'){const t=root.querySelector(sb.dataset.goto||'.nd-lab,.en-lab');if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});return}
+      go(k+(+b.dataset.sp));sb.scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest'})};
+    go(0);
+  });
 }
 
 function bindNode(){
   $('#recBtn').onclick=record;
+  $('#recQs').addEventListener('click',e=>{const b=e.target.closest('.rchip');if(!b)return;const st=stream(cur),d=st.recDraft||(st.recDraft={}),i=+b.dataset.ri;d[i]=d[i]===b.textContent?'':b.textContent;renderRecQs()});
+  $('#recQs').addEventListener('input',e=>{const t=e.target.closest('input[data-ri]');if(!t)return;const st=stream(cur),d=st.recDraft||(st.recDraft={});d[+t.dataset.ri]=t.value.trim()});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-ret]');if(!b)return;const id=b.dataset.ret;if(R[id]){P.skipPre[id]=1;openNode(id);toast('준비 탐험을 마치고 돌아왔어요!')}});
   $('#opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const m=R[cur],st=stream(cur),i=+b.dataset.i;
     if(st.quiz.done){if(i===m.quiz.a)b.classList.add('ok');return}
     st.quiz.tries++;
@@ -192,6 +252,7 @@ function bindNode(){
     renderReflect()};
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-id]');
+    if(b&&b.closest('#kwRes')&&P){(P.kwFor||(P.kwFor={}))[b.dataset.id]=P.cur;choose(b.dataset.id);return}
     if(b&&(b.closest('#picks')||b.closest('#atlas')||b.closest('#soonBtns')||b.closest('#next'))){choose(b.dataset.id);return}
     if(e.target.closest('[data-back]')||e.target.closest('[data-pick]')){renderPick();show('pick')}
   });
@@ -199,7 +260,7 @@ function bindNode(){
 }
 
 /* ---------- 언제든 나가기 · 이어하기 ---------- */
-function saveDraft(){if(!cur||!S[cur])return;const st=S[cur];st.memoDraft=$('#recMemo').value;const r=$('#refTxt').value;st.refDraft=r!==st.reflect?r:''}
+function saveDraft(){if(!cur||!S[cur])return;const st=S[cur];const r=$('#refTxt').value;st.refDraft=r!==st.reflect?r:''}
 function goTo(to){
   if(view==='node')saveDraft();
   if(to==='start'){show('start');return}
@@ -244,7 +305,7 @@ function cxRegex(){
 function linkify(rootEl,skip){
   const {re,map}=cxRegex();if(!re)return;
   const used=new Set(skip?[skip]:[]);
-  const areas=rootEl.matches('.cxbody')?[rootEl]:[...rootEl.querySelectorAll('.nd-hook,.nd-body,.en-hook,.en-body,[data-cx-scan]')];
+  const areas=rootEl.matches('.cxbody')?[rootEl]:[...rootEl.querySelectorAll('.nd-hook,.nd-story,.nd-body,.en-hook,.en-body,[data-cx-scan]')];
   areas.forEach(area=>{
     const w=document.createTreeWalker(area,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('svg,button,label,input,textarea,select,summary,h1,h2,h3,.cx,script,style,.nd-steps b,.en-steps b')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
     const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
@@ -407,8 +468,8 @@ function bindCheer(){
 function rubric(st,id){
   const n=Object.keys(st.missions).length;
   return [
-    ['문제 발견',P.cur.length>=5,'자기 호기심을 글로 적고 질문을 골랐어요','호기심을 적지 않았어요'],
-    ['탐구 수행',st.snaps.length>=2,`결과를 ${st.snaps.length}번 기록하며 비교했어요`,'결과 기록이 2개보다 적어요'],
+    ['문제 발견',!!(P.kwFor&&P.kwFor[id])||NOTE.some(n=>n.node===id),P.kwFor&&P.kwFor[id]?`관심 키워드 ‘${P.kwFor[id]}’로 질문을 찾아 골랐어요`:'탐구하며 새 질문을 스스로 만들었어요','준비된 질문을 골랐어요. 관심 키워드나 새 질문을 적어 보면 좋아요'],
+    ['탐구 수행',st.snaps.length>=2,`탐구 기록장에 결과를 ${st.snaps.length}번 기록하며 비교했어요`,'탐구 기록이 2번보다 적어요'],
     ['자료 해석',n>=2,`조건을 바꾸는 미션 ${n}개를 해냈어요`,'미션을 2개 이상 해 보면 좋아요'],
     ['AI 협업·검증',st.ai.filter(Boolean).length>=2,'AI 답을 기준에 따라 검증했어요','AI 답을 기준으로 점검해 보면 좋아요'],
     ['개념 이해',st.quiz.done&&st.quiz.tries<=2,st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'',st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'확인 퀴즈를 아직 풀지 않았어요'],
@@ -425,13 +486,13 @@ function reportHTML(){
   ids.forEach((id,k)=>{
     const m=R[id],st=S[id],rp=m.report||{};
     h+=`<h3>${k+1}단원: ${esc(m.short||m.q)} <span class="${st.complete?'ok':'need'}">(${st.complete?'완료':'진행 중'})</span></h3>
-    <p><b>1. 탐구 동기</b><br>${P.cur?`“${esc(P.cur)}”라는 궁금증에서 시작했다. `:''}추천된 질문 가운데 ‘${esc(m.q)}’를 골라 탐구했다.</p>
+    <p><b>1. 탐구 동기</b><br>${P.kwFor&&P.kwFor[id]?`‘${esc(P.kwFor[id])}’에 관심이 있어 키워드로 찾은 질문 가운데 ‘${esc(m.q)}’${jo(m.q,'을를').slice(-1)} 골라 탐구했다.`:`준비된 질문 가운데 ‘${esc(m.q)}’${jo(m.q,'을를').slice(-1)} 골라 탐구했다.`}${Object.entries(P.preFor||{}).some(([a,b])=>a===id)?` ‘${esc((R[P.preFor[id]]||{}).short||'')}’${jo((R[P.preFor[id]]||{}).short||'','을를').slice(-1)} 이해하기 위해 먼저 탐구했다.`:''}</p>
     <p><b>2. 탐구 질문</b><br>${esc(m.q)}</p>
     <p><b>3. 탐구 방법</b><br>${rp.method||''}</p>
     <p><b>4. 탐구 과정</b></p><ul>${st.log.slice(-14).map(l=>`<li>${esc(l.t)} ${esc(l.x)}</li>`).join('')}</ul>
     <p><b>5. 탐구 결과</b></p>${st.snaps.length?st.snaps.map((s,i)=>`<div class="snap"><b>기록 ${i+1}. ${esc(s.title)}</b> <span class="meta">(${esc(s.t)})</span>
       <table><tbody>${s.values.map(([a,b])=>`<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
-      ${s.memo?`<p>관찰 메모: ${esc(s.memo)}</p>`:''}<div class="figs">${s.figs.join('')}</div></div>`).join(''):'<p class="stub">아직 기록한 결과가 없어요. 실험실 아래 ‘이 결과 기록하기’를 누르면 여기에 들어와요.</p>'}
+      ${(s.answers||[]).length?`<ul class="rans">${s.answers.map(([q,a])=>`<li><b>${esc(q)}</b> ${esc(a)}</li>`).join('')}</ul>`:''}<div class="figs">${s.figs.join('')}</div></div>`).join(''):'<p class="stub">아직 기록한 결과가 없어요. 실험실 아래 ‘이 결과 기록하기’를 누르면 여기에 들어와요.</p>'}
     <p><b>6. AI와 함께 검증하기</b><br>${esc((m.ai||{}).prompt||'')}</p><ul>${((m.ai||{}).checks||[]).map((c,i)=>`<li>${st.ai[i]?'<span class="ok">확인함</span>':'<span class="need">확인 안 함</span>'} ${esc(c)}</li>`).join('')}</ul>
     ${Object.keys(st.cx||{}).length?`<p><b>6-1. 추가로 학습한 개념</b><br>탐구 중 어려운 용어를 개념 카드로 찾아 익혔다.</p><ul>${Object.keys(st.cx).map(id=>CX[id]?`<li>${esc(st.cx[id])} <b>${esc(CX[id].term)}</b>: ${esc(CX[id].short||'')}</li>`:'').join('')}</ul>`:''}
     ${HOOK.unit.map(f=>f(id,st)).join('')}
@@ -475,7 +536,7 @@ h2{font-size:28px;color:#0f172a;margin:0 0 4px}h3{font-size:19px;color:#1e3a8a;b
 
 function start(){
   bindIntro();bindNode();bindParent();bindNav();bindCx();bindCurious();bindCheer();
-  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#cx').hidden=true;$('#leave').hidden=true;$('#cheer').hidden=true;NOTE=[];IDEA={};opens={};longShown={};Lab._.reset.forEach(f=>f());$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
+  $('#reset').onclick=()=>{P=null;$('#kwRes').innerHTML='';$('#kw').value='';XP=0;S={};cur=null;parentOK=false;$('#cx').hidden=true;$('#leave').hidden=true;$('#cheer').hidden=true;NOTE=[];IDEA={};opens={};longShown={};Lab._.reset.forEach(f=>f());$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
   hud();show('start');
 }
 })();

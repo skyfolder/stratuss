@@ -416,12 +416,27 @@ for n in nodes:
 deg=collections.Counter()
 for e in edges: deg[e['source']]+=1; deg[e['target']]+=1
 for n in nodes: n['degree']=deg[n['id']]
+# 탐험 랩 노드(nodes/*.js)와 이 연결망을 잇는 표. pre는 먼저 하면 좋은 노드(선수 노드, 노드 파일의 pre와 같게), links는 관련된 책 질문 id
+LAB=[
+ dict(id='global-circulation',q='바람은 왜 지구를 크게 돌까? (대기대순환)',pre=[],links=['c4-21']),
+ dict(id='elnino',q='엘니뇨는 왜 한국 겨울까지 바꿀까?',pre=['global-circulation'],links=['c4-21','c4-01','c4-26']),
+ dict(id='hulk-dna',q='헐크는 어떻게 초록 거인이 됐을까?',pre=[],links=['c3-39']),
+ dict(id='crispr',q='유전자를 원하는 대로 고칠 수 있을까?',pre=[],links=[]),
+ dict(id='square-cube',q='사람이 3배 커지면 몸이 버틸 수 있을까?',pre=[],links=[]),
+ dict(id='invisible',q='투명인간, 광학으로 가능할까?',pre=[],links=['c3-10']),
+]
+_ids={n['id'] for n in nodes}
+for n in LAB:
+    for l in n['links']: assert l in _ids,('lab link',l)
 out=dict(meta=dict(title='호기심 질문 연결망',chapters=CH,
   edge_types=dict(concept='같은 장 안에서 과학 개념 공유',prereq='선수→후속 학습 순서(방향)',fusion='다른 장(분야) 사이의 융합 연결'),
   stages={1:'기초(선수 없음)',2:'연결',3:'응용(2단계 이상 선수)'},
   concepts={v[0]:v[1] for v in C.values()},
   note='목차 사진 판독본 기준. 개념 태그·관계는 Claude가 과학 개념 기준으로 판단(자동 엣지는 공유 개념 가중치 상위만 유지).'),
-  nodes=nodes,edges=edges)
+  nodes=nodes,edges=edges,
+  lab=dict(note='탐험 랩 노드와 선수 관계(pre), 관련 책 질문(links)',nodes=LAB,
+    edges=[dict(source=p,target=n['id'],type='lab-prereq',why='먼저 알면 이해가 쉬워요') for n in LAB for p in n['pre']]+
+          [dict(source=n['id'],target=l,type='lab-link') for n in LAB for l in n['links']]))
 import os
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data','question-graph.json')
 json.dump(out,open(OUT,'w',encoding='utf-8'),ensure_ascii=False,indent=1)

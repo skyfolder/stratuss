@@ -5446,5 +5446,96 @@
     "대기·기상"
    ]
   }
- ]
+ ],
+ "lab": {
+  "note": "탐험 랩 노드와 선수 관계(pre), 관련 책 질문(links)",
+  "nodes": [
+   {
+    "id": "global-circulation",
+    "q": "바람은 왜 지구를 크게 돌까? (대기대순환)",
+    "pre": [],
+    "links": [
+     "c4-21"
+    ]
+   },
+   {
+    "id": "elnino",
+    "q": "엘니뇨는 왜 한국 겨울까지 바꿀까?",
+    "pre": [
+     "global-circulation"
+    ],
+    "links": [
+     "c4-21",
+     "c4-01",
+     "c4-26"
+    ]
+   },
+   {
+    "id": "hulk-dna",
+    "q": "헐크는 어떻게 초록 거인이 됐을까?",
+    "pre": [],
+    "links": [
+     "c3-39"
+    ]
+   },
+   {
+    "id": "crispr",
+    "q": "유전자를 원하는 대로 고칠 수 있을까?",
+    "pre": [],
+    "links": []
+   },
+   {
+    "id": "square-cube",
+    "q": "사람이 3배 커지면 몸이 버틸 수 있을까?",
+    "pre": [],
+    "links": []
+   },
+   {
+    "id": "invisible",
+    "q": "투명인간, 광학으로 가능할까?",
+    "pre": [],
+    "links": [
+     "c3-10"
+    ]
+   }
+  ],
+  "edges": [
+   {
+    "source": "global-circulation",
+    "target": "elnino",
+    "type": "lab-prereq",
+    "why": "먼저 알면 이해가 쉬워요"
+   },
+   {
+    "source": "global-circulation",
+    "target": "c4-21",
+    "type": "lab-link"
+   },
+   {
+    "source": "elnino",
+    "target": "c4-21",
+    "type": "lab-link"
+   },
+   {
+    "source": "elnino",
+    "target": "c4-01",
+    "type": "lab-link"
+   },
+   {
+    "source": "elnino",
+    "target": "c4-26",
+    "type": "lab-link"
+   },
+   {
+    "source": "hulk-dna",
+    "target": "c3-39",
+    "type": "lab-link"
+   },
+   {
+    "source": "invisible",
+    "target": "c3-10",
+    "type": "lab-link"
+   }
+  ]
+ }
 }
