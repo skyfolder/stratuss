@@ -16,6 +16,7 @@
   <div class="hud">
     <span class="pill" id="who">탐험가 등록 전</span>
     <span class="pill" id="xp">XP 0</span>
+    <button class="hbtn" id="testBtn" type="button"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> 개념 테스트</button>
     <button class="hbtn" id="parentBtn" type="button"><i class="fa-solid fa-lock" aria-hidden="true"></i> 보호자 보기</button>
     <button class="hbtn" id="reset" type="button">처음부터</button>
   </div>
@@ -114,7 +115,27 @@
       <div id="doneBox"></div>
     </div>
     <div class="sec" id="next"></div>
+    <div class="sec tbar" id="tbar"><div><b>개념을 확실히 이해했을까?</b><span id="tbarSub">이 질문의 핵심 개념 문제로 확인해 보세요. 틀린 개념은 개념 카드로 다시 배울 수 있어요.</span></div><button class="btn" type="button" id="tbarBtn"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> 개념 확인 테스트</button></div>
+    <div class="sec curious" id="curious">
+      <h3><i class="fa-solid fa-circle-question" aria-hidden="true"></i> 더 궁금해요</h3>
+      <p class="note pv">이름, 학교, 전화번호, 이메일 같은 개인정보는 쓰지 마세요. 쓴 내용은 이 화면 안에서만 쓰이고 저장하거나 보내지 않아요.</p>
+      <label class="f" for="askTxt">이 질문을 탐험하다가 새로 궁금해진 것을 적어 보세요</label>
+      <textarea id="askTxt" maxlength="200" placeholder="예: 엘니뇨가 오면 태풍도 세질까?"></textarea>
+      <div class="crow"><button class="btn" type="button" id="askBtn">질문하기</button><span class="err" id="askErr" role="alert"></span></div>
+      <div id="askOut"></div>
+      <h3 style="margin-top:22px"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> 상상 제안함: 내가 만든다면?</h3>
+      <p class="from" id="ideaQ" style="margin:0 0 6px"></p>
+      <label class="f" for="ideaTxt" style="margin-top:6px">내 아이디어 <small>(고쳐서 다시 낼 수 있어요)</small></label>
+      <textarea id="ideaTxt" maxlength="400" placeholder="무엇을, 누구를 위해, 어떤 원리로 만들지 적어 보세요."></textarea>
+      <div class="crow"><button class="btn" type="button" id="ideaBtn">제안하기</button><span class="err" id="ideaErr" role="alert"></span></div>
+      <div id="ideaOut"></div>
+      <details class="notes" id="noteBox"><summary>나의 질문 노트 (<span id="noteN">0</span>)</summary><div id="noteList"></div></details>
+    </div>
   </div>
+</section>
+
+<section id="v-test" hidden>
+  <div class="tq" id="tq"></div>
 </section>
 
 <section id="v-parent" hidden>
@@ -166,8 +187,14 @@
     <div class="cxbody" id="cxBody"></div>
     <p class="note" id="cxSub"></p>
     <div class="cxrel" id="cxRel"></div>
-    <div class="cxbtns"><button type="button" class="btn alt" id="cxPrev" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 이전 개념</button><button type="button" class="btn" id="cxBack">원래 질문으로 돌아가기</button></div>
+    <div class="cxbtns"><button type="button" class="btn alt" id="cxTest" hidden><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> 이 개념 문제 풀기</button><button type="button" class="btn alt" id="cxPrev" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 이전 개념</button><button type="button" class="btn" id="cxBack">원래 질문으로 돌아가기</button></div>
   </div>
+</div>
+
+<div id="cheer" hidden role="status" aria-live="polite">
+  <svg class="ava" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="cav" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a3e635"/></linearGradient></defs><path d="M18 50h30a12 12 0 0 0 1-24 16 16 0 0 0-31-3A13 13 0 0 0 18 50z" fill="url(#cav)"/><circle cx="26" cy="36" r="3" fill="#0f172a"/><circle cx="40" cy="36" r="3" fill="#0f172a"/><path d="M28 43q5 4 10 0" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+  <div class="bub"><b class="who">구름 박사</b><p id="cheerTxt"></p><div class="acts" id="cheerAct"></div></div>
+  <button type="button" class="x" id="cheerX" aria-label="풍선말 닫기">×</button>
 </div>
 
 <div id="toast" role="status"></div>
@@ -177,6 +204,12 @@
 <!-- 노드 모듈: 새 노드는 파일 하나를 nodes/ 에 넣고 아래에 한 줄 추가 -->
 <!-- 개념 카드: 용어 하나 = 항목 하나. 노드 본문의 같은 용어에 자동으로 링크됨 -->
 <script src="data/concepts.js"></script>
+<!-- 더 궁금해요·상상 제안함 예시 응답, 용기를 주는 풍선말 문구 -->
+<script src="data/ask-examples.js"></script>
+<script src="data/cheers.js"></script>
+<!-- 개념 확인 테스트: 문제 하나 = 항목 하나 -->
+<script src="data/test-problems.js"></script>
+<script src="shell/concept-test.js"></script>
 <script src="nodes/question-bank.js"></script>
 <script src="nodes/elnino.js"></script>
 <script src="nodes/hulk-dna.js"></script>

@@ -12,6 +12,8 @@ const hhmm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-d
 const today=()=>{const d=new Date();return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
 
 const R={},ORDER=[],CX={},CXO=[];
+let TESTS={sections:[],problems:[]},HOOK={unit:[],global:[],rubric:[],cheerAct:null,cxOpen:null};
+let ASK={ask:{},idea:{},ideaPrompt:{},ideaCheck:[]},CH={config:{}},NOTE=[],IDEA={},opens={};
 let P=null,XP=0,S={},cur=null,view='start',parentOK=false,DL=null;
 const GRADE={e5:'초등 5학년',e6:'초등 6학년',m1:'중학교 1학년',m2:'중학교 2학년',m3:'중학교 3학년',etc:'기타'};
 const lvOf=g=>g&&g[0]==='m'?'m':'e';
@@ -26,10 +28,18 @@ const Lab={
   stub(list){(list||[]).forEach(m=>add({...m,live:false}))},
   concept(c){addCx(c)},
   concepts(list){(list||[]).forEach(addCx)},
+  askData(d){ASK={...ASK,...d}},
+  tests(d){if(d.sections)TESTS.sections=d.sections;(d.problems||[]).forEach(p=>{if(p&&p.id&&!TESTS.problems.some(x=>x.id===p.id))TESTS.problems.push(p)})},
+  test(p){Lab.tests({problems:[p]})},
+  cheers(d){CH={...CH,...d,config:{...CH.config,...(d&&d.config)}}},
   util:{esc,clamp,reduce,toast},
   start
 };
 window.Lab=Lab;
+/* 셸 안쪽 기능을 다른 셸 파일(개념 확인 테스트 등)이 쓰도록 연다. 노드 파일은 쓰지 않는다. */
+Lab._={TESTS:()=>TESTS,HOOK,R,CX,S:()=>S,P:()=>P,cur:()=>cur,view:()=>view,show:v=>show(v),openCx:(id,push)=>openCx(id,push),closeCx:()=>closeCx(),
+  cheer:(k,u)=>cheer(k,u),addXP:(n,m)=>addXP(n,m),toast:t=>toast(t),hhmm:()=>hhmm(),stream:id=>stream(id),esc,leaveAsk:p=>leaveAsk(p),
+  reset:[]};
 
 function stream(id){return S[id]||(S[id]={order:Object.keys(S).length,log:[],missions:{},snaps:[],ai:[],quiz:{tries:0,done:false},reflect:'',complete:false,cx:{},memoDraft:'',refDraft:''})}
 const hud=()=>{$('#xp').textContent='XP '+XP;$('#who').textContent=P?`탐험가 ${P.nick}`:'탐험가 등록 전'};
@@ -40,7 +50,7 @@ function show(v){
   view=v;document.body.dataset.v=v;
   $('#fab').hidden=v!=='node';
   renderResume();
-  ['start','pick','node','soon','parent'].forEach(k=>$('#v-'+k).hidden=k!==v);
+  ['start','pick','node','soon','parent','test'].forEach(k=>$('#v-'+k).hidden=k!==v);
   document.querySelectorAll('.steps span').forEach(s=>s.classList.toggle('on',s.dataset.s===(v==='soon'?'pick':v)));
   window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
 }
@@ -118,6 +128,7 @@ function openNode(id){
   };
   m.mount(el,ctx);
   linkify(el);
+  opens[id]=(opens[id]||0)+1;renderCurious();cheerEnterNode(id);if(HOOK.nodeOpen)HOOK.nodeOpen(id);
   $('#recN').textContent=st.snaps.length;$('#recMemo').value=st.memoDraft||'';
   renderMissions();renderAI();renderQuiz(false);renderReflect();
 }
@@ -168,7 +179,9 @@ function bindNode(){
   $('#opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const m=R[cur],st=stream(cur),i=+b.dataset.i;
     if(st.quiz.done){if(i===m.quiz.a)b.classList.add('ok');return}
     st.quiz.tries++;
-    if(i!==m.quiz.a){b.classList.remove('no');void b.offsetWidth;b.classList.add('no');$('#fb').textContent=m.quiz.hint||'아쉬워요. 실험실을 다시 움직여 보고 생각해 볼까요?';return}
+    if(i!==m.quiz.a){b.classList.remove('no');void b.offsetWidth;b.classList.add('no');$('#fb').textContent=m.quiz.hint||'아쉬워요. 실험실을 다시 움직여 보고 생각해 볼까요?';
+      st.wrongRow=(st.wrongRow||0)+1;if(st.wrongRow>=(CH.config.wrongInRow||2)){st.wrongRow=0;cheer('wrong',true)}return}
+    st.wrongRow=0;
     st.quiz.done=true;st.log.push({t:hhmm(),x:`확인 퀴즈 정답 (${st.quiz.tries}번째 시도)`});
     renderQuiz(true);renderReflect();addXP(100,'새 질문이 열렸어요!');};
   $('#refBtn').onclick=()=>{const st=stream(cur),v=$('#refTxt').value.trim();
@@ -263,7 +276,8 @@ function openCx(id,push){
   if((c.rel||[]).length)$('#cxRel').insertAdjacentHTML('afterbegin','<span class="note" style="margin:0 4px 0 0;align-self:center">이어지는 개념</span>');
   $('#cxPrev').hidden=cxStack.length<2;
   $('#cx .cxcard').scrollTop=0;
-  if(cur&&S[cur]&&view==='node'){const st=S[cur];if(!st.cx[id]){st.cx[id]=hhmm();st.log.push({t:hhmm(),x:`개념 카드 ‘${c.term}’ 학습`});
+  if(HOOK.cxOpen)HOOK.cxOpen(id);
+  if(cur&&S[cur]&&(view==='node'||view==='test')){const st=S[cur];if(!st.cx[id]){st.cx[id]=hhmm();st.log.push({t:hhmm(),x:`개념 카드 ‘${c.term}’ 학습`});
     if(Object.keys(st.cx).length===1)addXP(10,'첫 개념 카드!');}}
   $('#cxBack').focus();
 }
@@ -276,8 +290,121 @@ function bindCx(){
   $('#cx').addEventListener('click',e=>{if(e.target.id==='cx')closeCx()});
 }
 
+/* ---------- 더 궁금해요 · 상상 제안함 · 질문 노트 ---------- */
+/* 개인정보 감지: 전화번호·이메일·주민등록번호는 막고, 학교 이름처럼 보이면 한 번 확인 */
+const PII=[[/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/,'전화번호'],[/\b0\d{1,2}[-\s.)]\d{3,4}[-\s.]\d{4}\b/,'전화번호'],[/[\w.+-]+@[\w-]+\.[\w.]+/,'이메일 주소'],[/\d{6}[-\s]?[1-4]\d{6}/,'주민등록번호']];
+const SCHOOL=/[가-힣]{2,}(초등학교|중학교|고등학교)/;
+function piiCheck(t,errEl,btn){
+  for(const [re,nm] of PII)if(re.test(t)){errEl.textContent=`${nm}처럼 보이는 내용이 있어요. 개인정보는 지우고 다시 적어 주세요.`;return false}
+  if(SCHOOL.test(t)&&btn.dataset.ok!=='1'){errEl.textContent='학교 이름처럼 보이는 말이 있어요. 개인정보가 아니면 한 번 더 눌러 주세요.';btn.dataset.ok='1';return false}
+  btn.dataset.ok='';errEl.textContent='';return true;
+}
+const norm=t=>t.replace(/[\s?!.,~·'"“”‘’]/g,'').replace(/(일까|할까|인가요|나요|까요|요|까)$/,'');
+const pick=(list,t)=>(list||[]).find(x=>(x.kw||[]).some(k=>t.includes(k)));
+function renderCurious(){
+  const id=cur,m=R[id];
+  $('#askTxt').value='';$('#askErr').textContent='';
+  const last=NOTE.filter(n=>n.node===id).slice(-1)[0];
+  $('#askOut').innerHTML=last?askHTML(last):'';
+  $('#ideaQ').textContent=(ASK.ideaPrompt||{})[id]||(ASK.ideaPrompt||{})._default||'';
+  const iv=IDEA[id];$('#ideaTxt').value=iv?iv.versions[iv.versions.length-1].text:'';$('#ideaErr').textContent='';
+  $('#ideaOut').innerHTML=iv?ideaHTML(iv):'';$('#ideaBtn').textContent=iv?'고쳐서 다시 제안하기':'제안하기';
+  renderNotes();
+}
+function askHTML(n){return `<div class="ans" data-n="${n.n}"><span class="demo">예시 답 (데모: 미리 준비한 답이에요. 실서비스에서는 AI가 답해요)</span><b>“${esc(n.text)}”</b><br>${esc(n.a)}
+  <div class="fc"><b>AI 팩트체크 미션</b> ${esc(n.check)}<label><input type="checkbox" data-fc="${n.n}"${n.fc?' checked':''}>AI에게 물어보고 근거와 출처를 확인했어요</label></div></div>`}
+function ideaHTML(iv){const v=iv.versions[iv.versions.length-1],f=v.fb,prev=iv.versions.length>1?iv.versions[iv.versions.length-2].fb:null;
+  const gained=prev?f.checks.filter((c,i)=>c.ok&&!prev.checks[i].ok).map(c=>`‘${c.short||c.label}’`):[];
+  return `<div class="ans"><span class="demo">예시 피드백 (데모) · ${iv.versions.length}번째 제안</span>
+  ${gained.length?`<p style="margin:0 0 6px"><b style="color:#0f766e">처음보다 좋아졌어요!</b> ${esc(gained.join(', '))} 기준을 새로 채웠어요.</p>`:''}
+  <div class="fbk"><div class="ok"><b>현실에서 가능한 점</b>${esc(f.good)}</div><div class="hd"><b>어려운 점</b>${esc(f.hard)}</div></div>
+  <ul class="ck3">${f.checks.map(c=>`<li class="${c.ok?'y':'n'}">${c.ok?'✓':'○'} ${esc(c.label)}</li>`).join('')}</ul>
+  <p class="note">${f.checks.every(c=>c.ok)?'세 가지 기준을 모두 갖춘 멋진 제안이에요! 보호자 보고서의 창의 포트폴리오에 담겼어요.':'○ 표시된 기준을 더해서 고쳐 내면 아이디어가 더 단단해져요.'}</p></div>`}
+function renderNotes(){
+  $('#noteN').textContent=NOTE.length+Object.keys(IDEA).length;
+  const items=[...NOTE.map(n=>({t:n.t,k:'질문',node:n.node,x:n.text})),...Object.entries(IDEA).map(([nd,iv])=>({t:iv.versions[iv.versions.length-1].t,k:`아이디어 ${iv.versions.length}판`,node:nd,x:iv.versions[iv.versions.length-1].text}))];
+  $('#noteList').innerHTML=items.length?items.map(i=>`<div class="nt"><small>${esc(i.t)} · ${esc(R[i.node]?R[i.node].short:'')} · ${i.k}</small>${esc(i.x)}</div>`).join(''):'<p class="note">아직 적은 질문이 없어요. 궁금한 게 생기면 위에 적어 보세요.</p>';
+}
+function bindCurious(){
+  $('#askBtn').onclick=()=>{
+    const t=$('#askTxt').value.trim();if(t.length<4){$('#askErr').textContent='궁금한 점을 조금 더 적어 주세요.';return}
+    if(!piiCheck(t,$('#askErr'),$('#askBtn')))return;
+    const hit=pick((ASK.ask||{})[cur],t)||(ASK.ask||{})._default||{a:'',check:''};
+    const n={n:NOTE.length+1,node:cur,t:hhmm(),text:t,norm:norm(t),a:hit.a,check:hit.check,fc:false};
+    NOTE.push(n);stream(cur).log.push({t:hhmm(),x:`새 질문: ${t}`});
+    $('#askOut').innerHTML=askHTML(n);$('#askTxt').value='';renderNotes();
+    if(NOTE.filter(x=>x.node===cur).length===1)addXP(20,'좋은 질문을 만들었어요!');else toast('질문 노트에 담았어요');
+  };
+  $('#askOut').onchange=e=>{const c=e.target.closest('[data-fc]');if(!c)return;const n=NOTE[+c.dataset.fc-1];if(!n)return;n.fc=c.checked;
+    if(c.checked&&!n.fcXP){n.fcXP=1;stream(n.node).log.push({t:hhmm(),x:`AI 팩트체크 완료: ${n.text}`});addXP(20,'AI 답을 팩트체크했어요!')}};
+  $('#ideaBtn').onclick=()=>{
+    const t=$('#ideaTxt').value.trim();if(t.length<10){$('#ideaErr').textContent='아이디어를 한두 문장(10자 이상) 적어 주세요.';return}
+    if(!piiCheck(t,$('#ideaErr'),$('#ideaBtn')))return;
+    const iv=IDEA[cur]||(IDEA[cur]={versions:[]});
+    if(iv.versions.length&&iv.versions[iv.versions.length-1].text===t){$('#ideaErr').textContent='지난번과 같은 내용이에요. 조금 고쳐서 다시 내 보세요.';return}
+    const hit=pick((ASK.idea||{})[cur],t)||(ASK.idea||{})._default||{good:'',hard:''};
+    const checks=(ASK.ideaCheck||[]).map(c=>({label:c.label,short:c.short,ok:c.kw.some(k=>t.includes(k))}));
+    iv.versions.push({t:hhmm(),text:t,fb:{good:hit.good,hard:hit.hard,checks}});
+    stream(cur).log.push({t:hhmm(),x:`상상 제안 ${iv.versions.length}번째: ${t.slice(0,40)}${t.length>40?'…':''}`});
+    $('#ideaOut').innerHTML=ideaHTML(iv);$('#ideaBtn').textContent='고쳐서 다시 제안하기';renderNotes();
+    if(iv.versions.length===1)addXP(30,'상상 제안 완료!');else if(iv.versions.length===2)addXP(20,'아이디어를 다듬었어요!');else toast('새 버전을 담았어요');
+  };
+}
+function portfolioHTML(){
+  if(!NOTE.length&&!Object.keys(IDEA).length)return '';
+  return `<h3>창의 포트폴리오</h3><p class="meta">학생이 탐구하며 스스로 만든 질문과 아이디어예요. 답과 피드백은 데모용 예시예요.</p>
+  ${NOTE.length?`<p><b>나의 질문 (${NOTE.length}개)</b></p><ul>${NOTE.map(n=>`<li>${esc(n.t)} [${esc(R[n.node]?R[n.node].short:'')}] ${esc(n.text)} ${n.fc?'<span class="ok">AI 팩트체크 함</span>':''}</li>`).join('')}</ul>`:''}
+  ${Object.entries(IDEA).map(([nd,iv])=>{const v=iv.versions[iv.versions.length-1];return `<p><b>상상 제안: ${esc(R[nd]?R[nd].short:'')}</b> (${iv.versions.length}번 다듬음)<br>질문: ${esc((ASK.ideaPrompt||{})[nd]||'')}<br>최종 아이디어: ${esc(v.text)}</p>
+    ${iv.versions.length>1?`<p class="meta">첫 아이디어: ${esc(iv.versions[0].text)}</p>`:''}<ul>${v.fb.checks.map(c=>`<li>${c.ok?'<span class="ok">갖춤</span>':'<span class="need">보완</span>'} ${esc(c.label)}</li>`).join('')}</ul>`}).join('')}`;
+}
+
+/* ---------- 용기를 주는 풍선말 ---------- */
+let lastAct=Date.now(),lastCheer=0,cheerGap=0,idleShown=false,nodeAt=0,longShown={},bags={},lastLine='',cheerT=null;
+function line(kind){const L=CH[kind]||[];if(!L.length)return '';
+  let b=bags[kind];if(!b||!b.length){b=bags[kind]=L.map((_,i)=>i).sort(()=>Math.random()-.5);if(L.length>1&&L[b[0]]===lastLine)b.push(b.shift())}
+  return (lastLine=L[b.shift()])}
+const overlayOpen=()=>!$('#cx').hidden||!$('#leave').hidden||!$('#gate').hidden;
+function cheer(kind,urgent){
+  const c=CH.config,now=Date.now();
+  if(overlayOpen()||(view!=='node'&&view!=='pick'&&view!=='test'))return;
+  if(now-lastCheer<(urgent?8000:cheerGap||(c.gapSec||75)*1000))return;
+  const t=line(kind);if(!t)return;
+  lastCheer=now;cheerGap=(c.gapSec||75)*1000;
+  $('#cheerTxt').textContent=t;
+  const m=R[cur],st=cur&&S[cur],acts=[];
+  if(view==='test'&&HOOK.cheerActs){acts.push(...HOOK.cheerActs(kind))}
+  else if(view==='node'){
+    if((kind==='wrong'||kind==='repeat')&&m&&m.quiz&&st&&!st.quiz.done)acts.push(['hint','힌트 보기']);
+    if($('#mod .cx'))acts.push(['concept','개념 카드 열기']);
+    if(kind==='idle'&&(m.missions||[]).length)acts.push(['mission','미션 보기']);
+    acts.push(['other','다른 질문으로']);
+  }
+  $('#cheerAct').innerHTML=acts.slice(0,3).map(([a,l])=>`<button type="button" data-act="${a}">${l}</button>`).join('');
+  const el=$('#cheer');el.hidden=true;void el.offsetWidth;el.hidden=false;
+  if(cur&&S[cur]&&view==='node')S[cur].log.push({t:hhmm(),x:'구름 박사의 응원을 받음'});
+  clearTimeout(cheerT);cheerT=setTimeout(()=>{el.hidden=true},(c.showSec||20)*1000);
+}
+function cheerEnterNode(id){nodeAt=Date.now();lastAct=Date.now();idleShown=false;$('#cheer').hidden=true;
+  if(opens[id]>=(CH.config.repeatOpen||3)&&S[id]&&!S[id].complete&&opens[id]%(CH.config.repeatOpen||3)===0)setTimeout(()=>cheer('repeat'),1500)}
+function bindCheer(){
+  const act=()=>{lastAct=Date.now();idleShown=false};
+  ['pointerdown','keydown','input','wheel','touchstart'].forEach(e=>document.addEventListener(e,act,{passive:true,capture:true}));
+  let pm=0;document.addEventListener('pointermove',()=>{const n=Date.now();if(n-pm>2000){pm=n;act()}},{passive:true});
+  setInterval(()=>{const c=CH.config,n=Date.now();if(document.hidden)return;
+    if(!idleShown&&n-lastAct>(c.idleSec||90)*1000){idleShown=true;cheer('idle')}
+    if(view==='node'&&cur&&!longShown[cur]&&S[cur]&&!S[cur].quiz.done&&n-nodeAt>(c.longSec||420)*1000){longShown[cur]=1;cheer('long')}
+  },3000);
+  $('#cheerX').onclick=()=>{$('#cheer').hidden=true;clearTimeout(cheerT);cheerGap=(CH.config.closeGapSec||180)*1000;lastCheer=Date.now()};
+  $('#cheerAct').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;$('#cheer').hidden=true;const a=b.dataset.act,m=R[cur];
+    if(a==='hint'){$('#quizQ').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});if(m&&m.quiz)$('#fb').textContent='힌트: '+(m.quiz.hint||'실험실을 다시 움직여 보세요.')}
+    else if(a==='concept'){const c=$('#mod .cx');if(c){c.scrollIntoView({block:'center'});openCx(c.dataset.cx)}}
+    else if(a==='mission')$('#missions').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+    else if(a==='other')leaveAsk('pick');
+    else if(HOOK.cheerAct)HOOK.cheerAct(a);};
+}
+
 /* ---------- parent report ---------- */
-function rubric(st){
+function rubric(st,id){
   const n=Object.keys(st.missions).length;
   return [
     ['문제 발견',P.cur.length>=5,'자기 호기심을 글로 적고 질문을 골랐어요','호기심을 적지 않았어요'],
@@ -286,6 +413,8 @@ function rubric(st){
     ['AI 협업·검증',st.ai.filter(Boolean).length>=2,'AI 답을 기준에 따라 검증했어요','AI 답을 기준으로 점검해 보면 좋아요'],
     ['개념 이해',st.quiz.done&&st.quiz.tries<=2,st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'',st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'확인 퀴즈를 아직 풀지 않았어요'],
     ['개념 탐색',Object.keys(st.cx||{}).length>=1,`개념 카드 ${Object.keys(st.cx||{}).length}개를 찾아 익혔어요`,'본문의 밑줄 용어를 눌러 개념 카드를 읽어 보면 좋아요'],
+    ['질문 만들기',NOTE.some(n=>n.node===id)||!!IDEA[id],'스스로 새 질문이나 아이디어를 만들었어요','‘더 궁금해요’나 ‘상상 제안함’에 적어 보면 좋아요'],
+    ...HOOK.rubric.map(f=>f(id,st)).filter(Boolean),
     ['성찰',st.reflect.length>=30,'느낀 점과 새 질문을 충분히 적었어요','느낀 점을 조금 더 자세히 적어 보면 좋아요']
   ];
 }
@@ -305,13 +434,14 @@ function reportHTML(){
       ${s.memo?`<p>관찰 메모: ${esc(s.memo)}</p>`:''}<div class="figs">${s.figs.join('')}</div></div>`).join(''):'<p class="stub">아직 기록한 결과가 없어요. 실험실 아래 ‘이 결과 기록하기’를 누르면 여기에 들어와요.</p>'}
     <p><b>6. AI와 함께 검증하기</b><br>${esc((m.ai||{}).prompt||'')}</p><ul>${((m.ai||{}).checks||[]).map((c,i)=>`<li>${st.ai[i]?'<span class="ok">확인함</span>':'<span class="need">확인 안 함</span>'} ${esc(c)}</li>`).join('')}</ul>
     ${Object.keys(st.cx||{}).length?`<p><b>6-1. 추가로 학습한 개념</b><br>탐구 중 어려운 용어를 개념 카드로 찾아 익혔다.</p><ul>${Object.keys(st.cx).map(id=>CX[id]?`<li>${esc(st.cx[id])} <b>${esc(CX[id].term)}</b>: ${esc(CX[id].short||'')}</li>`:'').join('')}</ul>`:''}
+    ${HOOK.unit.map(f=>f(id,st)).join('')}
     <p><b>7. 결론</b><br>${rp.conclude?rp.conclude(st,esc):''}${st.quiz.done?` 확인 퀴즈는 ${st.quiz.tries}번째 시도에서 맞혔다.`:' 확인 퀴즈는 아직 풀지 않았다.'}</p>
     <p><b>8. 느낀 점</b><br>${st.reflect?esc(st.reflect):'<span class="stub">아직 적지 않았어요.</span>'}</p>
     <p><b>9. 참고 출처</b></p><ul>${(rp.sources||[]).map(([t,u])=>`<li>${esc(t)}${u?` (${esc(u)})`:''}</li>`).join('')}</ul>
-    <p><b>보호자·선생님 참고: 자동 점검</b></p><table><thead><tr><th>평가 요소</th><th>상태</th><th>근거</th></tr></thead><tbody>${rubric(st).map(([a,ok,y,n])=>`<tr><td>${a}</td><td class="${ok?'ok':'need'}">${ok?'충족':'보완'}</td><td>${esc(ok?y:n)}</td></tr>`).join('')}</tbody></table>
+    <p><b>보호자·선생님 참고: 자동 점검</b></p><table><thead><tr><th>평가 요소</th><th>상태</th><th>근거</th></tr></thead><tbody>${rubric(st,id).map(([a,ok,y,n])=>`<tr><td>${a}</td><td class="${ok?'ok':'need'}">${ok?'충족':'보완'}</td><td>${esc(ok?y:n)}</td></tr>`).join('')}</tbody></table>
     <p class="meta">자동 점검은 활동 기록으로 만든 참고 자료예요. 실제 평가는 선생님이 합니다.</p>`;
   });
-  return h;
+  return h+HOOK.global.map(f=>f()).join('')+portfolioHTML();
 }
 function openParent(){$('#report').innerHTML=reportHTML();show('parent')}
 function bindParent(){
@@ -344,8 +474,8 @@ h2{font-size:28px;color:#0f172a;margin:0 0 4px}h3{font-size:19px;color:#1e3a8a;b
 }
 
 function start(){
-  bindIntro();bindNode();bindParent();bindNav();bindCx();
-  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#cx').hidden=true;$('#leave').hidden=true;$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
+  bindIntro();bindNode();bindParent();bindNav();bindCx();bindCurious();bindCheer();
+  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#cx').hidden=true;$('#leave').hidden=true;$('#cheer').hidden=true;NOTE=[];IDEA={};opens={};longShown={};Lab._.reset.forEach(f=>f());$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
   hud();show('start');
 }
 })();
