@@ -12,7 +12,7 @@
 </head>
 <body>
 <nav class="top" aria-label="상단"><div class="in">
-  <div class="logo"><i class="mk fa-solid fa-cloud" aria-hidden="true"></i><div><b>호기심 탐험 랩</b><small>Curiosity Lab · Science Interactive</small></div></div>
+  <button type="button" class="logo" id="homeLogo" aria-label="홈으로"><i class="mk fa-solid fa-cloud" aria-hidden="true"></i><div><b>호기심 탐험 랩</b><small>Curiosity Lab · Science Interactive</small></div></button>
   <div class="hud">
     <span class="pill" id="who">탐험가 등록 전</span>
     <span class="pill" id="xp">XP 0</span>
@@ -27,6 +27,7 @@
 </header>
 <nav class="steps" aria-label="진행 단계"><span data-s="start">1. 나를 소개해요</span><span data-s="pick">2. 질문 고르기</span><span data-s="node">3. 탐험하기</span><span data-s="parent">보호자 보고서</span></nav>
 <main>
+<div id="resume" hidden></div>
 
 <section id="v-start" class="grid2">
   <form class="card" id="intro" novalidate>
@@ -93,6 +94,11 @@
 
 <section id="v-node" hidden>
   <div class="card">
+    <div class="navbar" role="navigation" aria-label="탐험 이동">
+      <button type="button" class="nb" data-go="start"><i class="fa-solid fa-house" aria-hidden="true"></i> 홈</button>
+      <button type="button" class="nb" data-go="pick"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> 다른 질문</button>
+      <button type="button" class="nb" data-go="atlas"><i class="fa-solid fa-map" aria-hidden="true"></i> 다른 주제</button>
+    </div>
     <div class="ntitle"><div id="nTags"></div><h2 id="nQ"></h2><p class="from" id="nFrom"></p></div>
     <div id="mod"></div>
     <div class="recbar"><span><b>탐구 기록</b> 지금 화면의 결과를 보고서에 담아요 (<span id="recN">0</span>/4)</span>
@@ -136,11 +142,41 @@
     <div style="display:flex;gap:8px"><button class="btn" type="submit">확인</button><button class="btn alt" type="button" id="gateX">닫기</button></div>
   </form>
 </div>
+<button type="button" id="fab" hidden><i class="fa-solid fa-compass" aria-hidden="true"></i> 다른 곳으로</button>
+
+<div id="leave" class="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="leaveT">
+  <div class="card">
+    <h2 id="leaveT" style="font-size:22px">어디로 갈까요?</h2>
+    <p class="note" style="font-size:14px">지금까지의 XP, 열린 질문, 탐구 기록, 적던 메모는 그대로 저장돼요. 홈에서 언제든 이어서 탐험할 수 있어요. (새로고침하면 사라지는 데모예요)</p>
+    <div class="dest" id="dest">
+      <button type="button" data-to="start"><i class="fa-solid fa-house" aria-hidden="true"></i><b>홈</b><span>처음 화면에서 호기심을 새로 적거나 이어하기</span></button>
+      <button type="button" data-to="pick"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><b>다른 질문</b><span>내 호기심에 맞춘 추천 질문 보기</span></button>
+      <button type="button" data-to="atlas"><i class="fa-solid fa-map" aria-hidden="true"></i><b>다른 주제</b><span>단원별 전체 질문 지도에서 고르기</span></button>
+    </div>
+    <button type="button" class="btn alt" id="stay" style="width:100%;margin-top:10px">계속 탐험하기</button>
+  </div>
+</div>
+
+<div id="cx" class="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="cxT">
+  <div class="card cxcard">
+    <div class="cxtop"><span class="tag w">개념 카드</span><span class="cxpath" id="cxPath"></span></div>
+    <h2 id="cxT"></h2>
+    <p class="cxshort" id="cxShort"></p>
+    <div class="cxfig" id="cxFig"></div>
+    <div class="cxbody" id="cxBody"></div>
+    <p class="note" id="cxSub"></p>
+    <div class="cxrel" id="cxRel"></div>
+    <div class="cxbtns"><button type="button" class="btn alt" id="cxPrev" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> 이전 개념</button><button type="button" class="btn" id="cxBack">원래 질문으로 돌아가기</button></div>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
 
 <!-- 공통 셸: 추천, 질문 지도, 잠금 해제, XP, 기록, 보고서 -->
 <script src="shell/lab-shell.js"></script>
 <!-- 노드 모듈: 새 노드는 파일 하나를 nodes/ 에 넣고 아래에 한 줄 추가 -->
+<!-- 개념 카드: 용어 하나 = 항목 하나. 노드 본문의 같은 용어에 자동으로 링크됨 -->
+<script src="data/concepts.js"></script>
 <script src="nodes/question-bank.js"></script>
 <script src="nodes/elnino.js"></script>
 <script src="nodes/hulk-dna.js"></script>

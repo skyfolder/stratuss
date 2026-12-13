@@ -148,3 +148,42 @@ svg text{font-family:"Noto Sans KR",sans-serif}
 .nd-body p{margin:0 0 10px;max-width:70ch}.nd-body b{background:linear-gradient(transparent 60%,light-dark(#e0f2fe,#0c2a3f) 60%)}
 .nd-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.nd-steps div{background:var(--bg);border:1px solid var(--line2);border-radius:12px;padding:14px;font-size:14px}.nd-steps b{display:block;font-size:15px;margin-bottom:2px;background:none}
 .nd-deep{border-left:4px solid var(--cool);padding:4px 0 4px 14px;margin-top:8px}.nd-deep summary{cursor:pointer;font-weight:700;color:var(--cool);min-height:32px}
+
+/* ---------- 이동(나가기)과 이어하기 ---------- */
+button.logo{background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.navbar{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--line2)}
+.nb{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:6px 14px;min-height:38px;font-size:14px;font-weight:600}
+.nb:hover{border-color:var(--warm);color:var(--warm)}
+#fab{position:fixed;right:16px;bottom:20px;z-index:7;background:#0f172a;color:#fff;border:0;border-radius:99px;padding:12px 18px;min-height:48px;font-weight:700;box-shadow:var(--shl)}
+#fab:hover{background:#1e3a8a}
+@media(max-width:600px){#fab{bottom:76px}}
+.ovl{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:8;overflow:auto}
+#leave .card{width:min(460px,100%)}
+.dest{display:grid;gap:8px;margin-top:12px}
+.dest button{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 10px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:56px}
+.dest button i{grid-row:span 2;font-size:20px;color:var(--warm);text-align:center}
+.dest button span{font-size:13px;color:var(--mute)}
+.dest button:hover,.dest button.hl{border-color:var(--warm);background:var(--soft2)}
+#resume{margin-bottom:16px}
+.resume{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#1e3a8a,#0f172a);color:#fff;border-radius:12px;padding:14px 18px;box-shadow:var(--sh)}
+.resume small{display:block;color:#7dd3fc;font-weight:600;font-size:12px}.resume b{font-size:17px}
+.resume .btn{background:#fff;color:#0f172a}.resume .btn:hover{background:#e0f2fe}
+
+/* ---------- 개념 카드 ---------- */
+.cx{display:inline;background:none;border:0;padding:0;margin:0;font:inherit;font-weight:inherit;color:var(--cool);text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer}
+.cx:hover{color:var(--warm);text-decoration-style:solid}
+.cx::after{content:"?";display:inline-grid;place-items:center;width:15px;height:15px;margin-left:2px;border-radius:50%;background:var(--soft2);color:var(--cool);font-size:10px;font-weight:900;vertical-align:2px;text-decoration:none}
+.cxcard{width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.cxtop{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cxpath{font-size:12px;color:var(--mute)}
+#cxT{font-size:clamp(24px,3.4vw,32px);margin-top:8px}
+.cxshort{font-weight:700;font-size:16px;margin:6px 0 10px;color:var(--ink)}
+.cxfig svg{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line2)}
+.cxfig label{font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center;margin-top:8px}
+.cxfig input[type=range]{flex:1;accent-color:#2563eb;height:30px}
+.cxfig .cxv{font-size:14px;color:var(--mute);margin:4px 0 0}
+.cxbody p{margin:12px 0 0;max-width:62ch;font-size:15px}
+.cxrel{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cxrel .cx{font-size:14px;background:var(--soft2);border-radius:99px;padding:4px 10px;text-decoration:none}
+.cxrel .cx::after{display:none}
+.cxbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}

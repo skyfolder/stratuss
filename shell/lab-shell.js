@@ -11,7 +11,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 const hhmm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
 const today=()=>{const d=new Date();return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
 
-const R={},ORDER=[];
+const R={},ORDER=[],CX={},CXO=[];
 let P=null,XP=0,S={},cur=null,view='start',parentOK=false,DL=null;
 const GRADE={e5:'초등 5학년',e6:'초등 6학년',m1:'중학교 1학년',m2:'중학교 2학년',m3:'중학교 3학년',etc:'기타'};
 const lvOf=g=>g&&g[0]==='m'?'m':'e';
@@ -19,21 +19,27 @@ const AREA={'지구와 우주':['a-earth','fa-earth-asia'],'식물과 동물':['
 const ar=m=>AREA[m.area]||['a-earth','fa-lightbulb'];
 const icon=m=>`<span class="ic"><i class="fa-solid ${esc(m.icon||ar(m)[1])}" aria-hidden="true"></i></span>`;
 
+function addCx(c){if(!c||!c.id||CX[c.id])return;CX[c.id]=c;CXO.push(c.id)}
 function add(m){if(!m||!m.id||R[m.id])return;R[m.id]=m;ORDER.push(m.id);if(m.css){const st=document.createElement('style');st.textContent=m.css;document.head.appendChild(st)}}
 const Lab={
   register(m){add({...m,live:true})},
   stub(list){(list||[]).forEach(m=>add({...m,live:false}))},
+  concept(c){addCx(c)},
+  concepts(list){(list||[]).forEach(addCx)},
   util:{esc,clamp,reduce,toast},
   start
 };
 window.Lab=Lab;
 
-function stream(id){return S[id]||(S[id]={order:Object.keys(S).length,log:[],missions:{},snaps:[],ai:[],quiz:{tries:0,done:false},reflect:'',complete:false})}
+function stream(id){return S[id]||(S[id]={order:Object.keys(S).length,log:[],missions:{},snaps:[],ai:[],quiz:{tries:0,done:false},reflect:'',complete:false,cx:{},memoDraft:'',refDraft:''})}
 const hud=()=>{$('#xp').textContent='XP '+XP;$('#who').textContent=P?`탐험가 ${P.nick}`:'탐험가 등록 전'};
 const addXP=(n,msg)=>{XP+=n;hud();toast(`+${n} XP · ${msg}`)};
 
 function show(v){
+  if(view==='node'&&v!=='node')saveDraft();
   view=v;document.body.dataset.v=v;
+  $('#fab').hidden=v!=='node';
+  renderResume();
   ['start','pick','node','soon','parent'].forEach(k=>$('#v-'+k).hidden=k!==v);
   document.querySelectorAll('.steps span').forEach(s=>s.classList.toggle('on',s.dataset.s===(v==='soon'?'pick':v)));
   window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
@@ -95,6 +101,7 @@ function choose(id){const m=R[id];if(!m)return;if(m.live)openNode(id);else{$('#s
 
 /* ---------- node frame ---------- */
 function openNode(id){
+  if(view==='node'&&cur&&cur!==id)saveDraft();
   const m=R[id],st=stream(id);cur=id;
   $('#nTags').innerHTML=(m.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')+`<span class="tag w">${lvOf(P.grade)==='m'?'중학생 단계':'초등 단계'}</span>`;
   $('#nQ').textContent=m.q;
@@ -110,7 +117,8 @@ function openNode(id){
     util:Lab.util
   };
   m.mount(el,ctx);
-  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';
+  linkify(el);
+  $('#recN').textContent=st.snaps.length;$('#recMemo').value=st.memoDraft||'';
   renderMissions();renderAI();renderQuiz(false);renderReflect();
 }
 function renderMissions(){const m=R[cur],st=stream(cur);
@@ -131,7 +139,7 @@ function renderQuiz(anim){const m=R[cur],st=stream(cur),z=m.quiz;
     :`<h3 style="font-size:22px;color:var(--mute);margin-bottom:10px">다음 질문</h3><div class="cards">${nx.map(()=>`<div class="lock">잠김<br>퀴즈를 풀면 열려요</div>`).join('')}</div>`;
 }
 function renderReflect(){const st=stream(cur);
-  $('#reflect').hidden=!st.quiz.done;$('#refTxt').value=st.reflect;
+  $('#reflect').hidden=!st.quiz.done;$('#refTxt').value=st.refDraft||st.reflect;
   $('#doneBox').innerHTML=st.complete?`<div class="done-banner"><b>단원 완료!</b> 탐구 기록이 보호자용 수행평가 보고서로 정리됐어요. 위쪽의 ‘보호자 보기’에서 확인할 수 있어요.</div>`:'';
 }
 
@@ -151,7 +159,7 @@ function record(){
   const memo=$('#recMemo').value.trim();
   st.snaps.push({t:hhmm(),title:sn.title,values:sn.values,figs:(sn.figs||[]).map(f=>figToStatic(f,++snapN)),memo});
   st.log.push({t:hhmm(),x:`결과 기록: ${sn.title}${memo?` (메모: ${memo})`:''}`});
-  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';
+  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';st.memoDraft='';
   if(st.snaps.length===1)addXP(20,'첫 탐구 기록!');else toast('보고서에 결과를 담았어요');
 }
 
@@ -165,7 +173,7 @@ function bindNode(){
     renderQuiz(true);renderReflect();addXP(100,'새 질문이 열렸어요!');};
   $('#refBtn').onclick=()=>{const st=stream(cur),v=$('#refTxt').value.trim();
     if(v.length<10){toast('느낀 점을 한두 문장(10자 이상) 적어 주세요');return}
-    st.reflect=v;
+    st.reflect=v;st.refDraft='';
     if(!st.complete){st.complete=true;st.log.push({t:hhmm(),x:'느낀 점 작성, 단원 완료'});addXP(50,'단원 완료! 보고서가 만들어졌어요')}
     else toast('느낀 점을 고쳤어요');
     renderReflect()};
@@ -177,6 +185,97 @@ function bindNode(){
   $('#back1').onclick=()=>show('start');
 }
 
+/* ---------- 언제든 나가기 · 이어하기 ---------- */
+function saveDraft(){if(!cur||!S[cur])return;const st=S[cur];st.memoDraft=$('#recMemo').value;const r=$('#refTxt').value;st.refDraft=r!==st.reflect?r:''}
+function goTo(to){
+  if(view==='node')saveDraft();
+  if(to==='start'){show('start');return}
+  if(!P){show('start');return}
+  renderPick();show('pick');
+  if(to==='atlas')setTimeout(()=>{const a=$('#atlas');a.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});const b=a.querySelector('button');if(b)b.focus({preventScroll:true})},reduce?0:350);
+}
+function leaveAsk(pre){
+  $('#leave').hidden=false;
+  $('#dest').querySelectorAll('[data-to]').forEach(b=>b.classList.toggle('hl',b.dataset.to===pre));
+  ($('#dest').querySelector(`[data-to="${pre}"]`)||$('#stay')).focus();
+}
+function renderResume(){
+  const r=$('#resume');
+  const show_=cur&&R[cur]&&(view==='start'||view==='pick')&&P;
+  if(!show_){r.hidden=true;r.innerHTML='';return}
+  const m=R[cur],st=S[cur]||{},done=st.complete;
+  r.hidden=false;
+  r.innerHTML=`<div class="resume"><div><small>${done?'마지막으로 마친 탐험':'이어서 탐험하기'}</small><b>${esc(m.short||m.q)}</b> <span style="color:#cbd5e1;font-size:14px">${esc(m.q)}</span></div><button type="button" class="btn" data-resume="1">${done?'다시 보기':'이어하기'} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button></div>`;
+}
+function bindNav(){
+  $('#fab').onclick=()=>leaveAsk('pick');
+  $('#homeLogo').onclick=()=>{if(view==='node')leaveAsk('start');else if(view!=='parent')show('start')};
+  document.querySelectorAll('.navbar [data-go]').forEach(b=>b.onclick=()=>leaveAsk(b.dataset.go));
+  $('#dest').onclick=e=>{const b=e.target.closest('[data-to]');if(!b)return;$('#leave').hidden=true;
+    const m=R[cur];if(m&&S[cur])S[cur].log.push({t:hhmm(),x:'탐험을 잠시 멈추고 다른 곳으로 이동'});
+    goTo(b.dataset.to);toast('진행 상태를 저장했어요. 홈에서 이어할 수 있어요')};
+  $('#stay').onclick=()=>{$('#leave').hidden=true};
+  $('#leave').addEventListener('keydown',e=>{if(e.key==='Escape')$('#leave').hidden=true});
+  $('#leave').addEventListener('click',e=>{if(e.target.id==='leave')$('#leave').hidden=true});
+  $('#resume').onclick=e=>{if(e.target.closest('[data-resume]')&&cur)openNode(cur)};
+}
+
+/* ---------- 개념 카드: 용어 자동 링크 ---------- */
+function cxRegex(){
+  const terms=[];CXO.forEach(id=>[CX[id].term,...(CX[id].aliases||[])].forEach(t=>t&&terms.push([t,id])));
+  terms.sort((a,b)=>b[0].length-a[0].length);
+  const map=new Map(terms);
+  return {re:terms.length?new RegExp(terms.map(([t])=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g'):null,map};
+}
+/* 본문 글자 가운데 개념 용어를 찾아 첫 번째 것만 링크로 바꾼다 (그림, 버튼, 입력 칸, 제목 안은 건드리지 않음) */
+function linkify(rootEl,skip){
+  const {re,map}=cxRegex();if(!re)return;
+  const used=new Set(skip?[skip]:[]);
+  const areas=rootEl.matches('.cxbody')?[rootEl]:[...rootEl.querySelectorAll('.nd-hook,.nd-body,.en-hook,.en-body,[data-cx-scan]')];
+  areas.forEach(area=>{
+    const w=document.createTreeWalker(area,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('svg,button,label,input,textarea,select,summary,h1,h2,h3,.cx,script,style,.nd-steps b,.en-steps b')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+    const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+    nodes.forEach(tn=>{
+      const txt=tn.nodeValue;re.lastIndex=0;let m,last=0,frag=null;
+      while((m=re.exec(txt))){const id=map.get(m[0]);if(used.has(id))continue;used.add(id);
+        frag=frag||document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(txt.slice(last,m.index)));
+        const b=document.createElement('button');b.type='button';b.className='cx';b.dataset.cx=id;b.textContent=m[0];b.title=`개념 카드: ${CX[id].term}`;
+        frag.appendChild(b);last=m.index+m[0].length}
+      if(frag){frag.appendChild(document.createTextNode(txt.slice(last)));tn.parentNode.replaceChild(frag,tn)}
+    });
+  });
+}
+let cxStack=[],cxFrom=null;
+function openCx(id,push){
+  const c=CX[id];if(!c)return;
+  if(!push){cxStack=[];cxFrom=document.activeElement}
+  if(cxStack[cxStack.length-1]!==id)cxStack.push(id);
+  $('#cx').hidden=false;
+  $('#cxPath').textContent=(cur&&R[cur]?`${R[cur].short||'질문'} → `:'')+cxStack.map(i=>CX[i].term).join(' → ');
+  $('#cxT').textContent=c.term;
+  $('#cxShort').textContent=c.short||'';
+  const fig=$('#cxFig');fig.innerHTML='';
+  if(c.viz){try{c.viz(fig,Lab.util)}catch(e){fig.innerHTML=''}}else if(c.fig)fig.innerHTML=c.fig;
+  const body=$('#cxBody');body.innerHTML=(c.body||[]).map(t=>`<p>${t}</p>`).join('');linkify(body,id);
+  $('#cxSub').textContent=c.grade?`교과 연결: ${c.grade}`:'';
+  $('#cxRel').innerHTML=(c.rel||[]).filter(r=>CX[r]&&r!==id).map(r=>`<button type="button" class="cx" data-cx="${r}">${esc(CX[r].term)}</button>`).join('');
+  if((c.rel||[]).length)$('#cxRel').insertAdjacentHTML('afterbegin','<span class="note" style="margin:0 4px 0 0;align-self:center">이어지는 개념</span>');
+  $('#cxPrev').hidden=cxStack.length<2;
+  $('#cx .cxcard').scrollTop=0;
+  if(cur&&S[cur]&&view==='node'){const st=S[cur];if(!st.cx[id]){st.cx[id]=hhmm();st.log.push({t:hhmm(),x:`개념 카드 ‘${c.term}’ 학습`});
+    if(Object.keys(st.cx).length===1)addXP(10,'첫 개념 카드!');}}
+  $('#cxBack').focus();
+}
+function closeCx(){$('#cx').hidden=true;cxStack=[];if(cxFrom&&cxFrom.isConnected)cxFrom.focus({preventScroll:true});cxFrom=null}
+function bindCx(){
+  document.addEventListener('click',e=>{const b=e.target.closest('.cx[data-cx]');if(!b)return;e.preventDefault();openCx(b.dataset.cx,!$('#cx').hidden)});
+  $('#cxBack').onclick=closeCx;
+  $('#cxPrev').onclick=()=>{cxStack.pop();const id=cxStack.pop();openCx(id,true)};
+  $('#cx').addEventListener('keydown',e=>{if(e.key==='Escape')closeCx()});
+  $('#cx').addEventListener('click',e=>{if(e.target.id==='cx')closeCx()});
+}
+
 /* ---------- parent report ---------- */
 function rubric(st){
   const n=Object.keys(st.missions).length;
@@ -186,6 +285,7 @@ function rubric(st){
     ['자료 해석',n>=2,`조건을 바꾸는 미션 ${n}개를 해냈어요`,'미션을 2개 이상 해 보면 좋아요'],
     ['AI 협업·검증',st.ai.filter(Boolean).length>=2,'AI 답을 기준에 따라 검증했어요','AI 답을 기준으로 점검해 보면 좋아요'],
     ['개념 이해',st.quiz.done&&st.quiz.tries<=2,st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'',st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'확인 퀴즈를 아직 풀지 않았어요'],
+    ['개념 탐색',Object.keys(st.cx||{}).length>=1,`개념 카드 ${Object.keys(st.cx||{}).length}개를 찾아 익혔어요`,'본문의 밑줄 용어를 눌러 개념 카드를 읽어 보면 좋아요'],
     ['성찰',st.reflect.length>=30,'느낀 점과 새 질문을 충분히 적었어요','느낀 점을 조금 더 자세히 적어 보면 좋아요']
   ];
 }
@@ -204,6 +304,7 @@ function reportHTML(){
       <table><tbody>${s.values.map(([a,b])=>`<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
       ${s.memo?`<p>관찰 메모: ${esc(s.memo)}</p>`:''}<div class="figs">${s.figs.join('')}</div></div>`).join(''):'<p class="stub">아직 기록한 결과가 없어요. 실험실 아래 ‘이 결과 기록하기’를 누르면 여기에 들어와요.</p>'}
     <p><b>6. AI와 함께 검증하기</b><br>${esc((m.ai||{}).prompt||'')}</p><ul>${((m.ai||{}).checks||[]).map((c,i)=>`<li>${st.ai[i]?'<span class="ok">확인함</span>':'<span class="need">확인 안 함</span>'} ${esc(c)}</li>`).join('')}</ul>
+    ${Object.keys(st.cx||{}).length?`<p><b>6-1. 추가로 학습한 개념</b><br>탐구 중 어려운 용어를 개념 카드로 찾아 익혔다.</p><ul>${Object.keys(st.cx).map(id=>CX[id]?`<li>${esc(st.cx[id])} <b>${esc(CX[id].term)}</b>: ${esc(CX[id].short||'')}</li>`:'').join('')}</ul>`:''}
     <p><b>7. 결론</b><br>${rp.conclude?rp.conclude(st,esc):''}${st.quiz.done?` 확인 퀴즈는 ${st.quiz.tries}번째 시도에서 맞혔다.`:' 확인 퀴즈는 아직 풀지 않았다.'}</p>
     <p><b>8. 느낀 점</b><br>${st.reflect?esc(st.reflect):'<span class="stub">아직 적지 않았어요.</span>'}</p>
     <p><b>9. 참고 출처</b></p><ul>${(rp.sources||[]).map(([t,u])=>`<li>${esc(t)}${u?` (${esc(u)})`:''}</li>`).join('')}</ul>
@@ -243,8 +344,8 @@ h2{font-size:28px;color:#0f172a;margin:0 0 4px}h3{font-size:19px;color:#1e3a8a;b
 }
 
 function start(){
-  bindIntro();bindNode();bindParent();
-  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
+  bindIntro();bindNode();bindParent();bindNav();bindCx();
+  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#cx').hidden=true;$('#leave').hidden=true;$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
   hud();show('start');
 }
 })();
