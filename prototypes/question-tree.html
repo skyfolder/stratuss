@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>질문 가지치기 랩</title>
+<meta name="claude:search" content="호기심 질문 하나에서 시작해 개념을 배우고 퀴즈를 풀면 다음 질문 카드가 잠금 해제되는 과학 학습 게임 프로토타입입니다. 헐크 질문에서 DNA와 방사선, 유전자 가위 CRISPR, 제곱-세제곱 법칙, 빛의 굴절과 투명인간으로 가지를 뻗습니다. 왼쪽 질문 지도와 오른쪽 개념 카드, 슬라이더로 조작하는 시각화로 구성된 스킬트리 형식입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf5,#121419);--panel:light-dark(#ffffff,#1b1e26);--ink:light-dark(#17191e,#eef0f4);--mute:light-dark(#5d6370,#a3a9b6);
+--line:light-dark(#e3e1d8,#2c303b);--acc:#ff4d2e;--sup:light-dark(#2f5bff,#7d98ff);--done:light-dark(#17191e,#eef0f4);--soft:light-dark(#fff1ec,#2a1c19);--soft2:light-dark(#eef2ff,#1c2238)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;
+background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(3vw,16px);background:var(--acc);color:#fff}
+header h1{font-size:clamp(24px,3.4vw,34px)}
+header p{margin:0;font-size:14px;opacity:.95}
+.hud{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{background:rgba(0,0,0,.18);padding:6px 12px;border-radius:99px;font-weight:700;font-size:14px;white-space:nowrap}
+#reset{background:transparent;border:2px solid #fff;border-radius:99px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:700;color:#fff}
+main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;padding:20px max(3vw,16px);max-width:1280px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:2px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink)}
+#mapbox{padding:14px;align-self:start;position:sticky;top:12px}
+@media(max-width:820px){#mapbox{position:static}}
+#mapbox h2{font-size:20px;margin:2px 4px 8px}
+#map{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);padding:4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#node{padding:clamp(18px,3vw,32px);display:flex;flex-direction:column;gap:18px}
+.tag{display:inline-block;background:var(--soft2);color:var(--sup);font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;margin-right:6px}
+#node h2{font-size:clamp(28px,4vw,44px);margin-top:8px}
+.body p{margin:0 0 10px;max-width:68ch}
+.body b{background:linear-gradient(transparent 60%,var(--soft) 60%)}
+.viz{border:2px dashed var(--line);border-radius:14px;padding:14px;background:var(--bg)}
+.viz h3{font-size:18px;margin-bottom:8px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0;font-size:15px}
+.ctrl label{font-weight:700}
+input[type=range]{width:min(260px,100%);accent-color:var(--acc);height:32px}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:700}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn.on{background:var(--sup);color:#fff}
+.read{font-size:15px;color:var(--mute);margin:6px 0 0}
+.read strong{color:var(--acc)}
+.ai{background:var(--soft2);border-radius:14px;padding:12px 16px;font-size:15px}
+.ai strong{color:var(--sup)}
+.quiz{border-top:2px solid var(--line);padding-top:16px}
+.quiz h3{font-size:20px;margin-bottom:10px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px}
+.opt:hover{border-color:var(--ink)}
+.opt.ok{border-color:var(--sup);background:var(--soft2)}
+.opt.no{border-color:var(--acc);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{margin:10px 0 0;font-size:15px}
+.next h3{font-size:22px;margin-bottom:4px}
+.next p.sub{margin:0 0 12px;color:var(--mute);font-size:15px}
+.nexts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.q{position:relative;text-align:left;border:2px solid var(--ink);border-radius:16px;padding:16px;min-height:120px;background:var(--panel);box-shadow:4px 4px 0 var(--ink);display:flex;flex-direction:column;gap:6px;transition:transform .15s}
+.q:hover{transform:translate(-2px,-2px)}
+.q small{font-weight:700;color:var(--acc);font-size:13px}
+.q span{font-weight:700;font-size:17px;line-height:1.35}
+.q.locked{border-style:dashed;box-shadow:none;color:var(--mute);background:transparent;cursor:not-allowed}
+.q.locked small{color:var(--mute)}
+.q.soon{cursor:default;box-shadow:none;border-style:dashed}
+.q.soon small{color:var(--mute)}
+.pop{animation:pop .55s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-4deg)}to{opacity:1;transform:none}}
+.unlock{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--sup);margin-bottom:8px}
+.lockicon{width:18px;height:18px;flex:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:99px;font-weight:700;transition:.3s;pointer-events:none;z-index:5;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.bars .row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.bars .track{background:var(--line);border-radius:6px;height:18px;overflow:hidden}
+.bars .fill{height:100%;border-radius:6px;transition:width .2s}
+.bars .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.seq{display:flex;flex-wrap:wrap;gap:3px;font-family:ui-monospace,Menlo,monospace;font-weight:700;margin:10px 0}
+.seq b{width:24px;height:30px;display:grid;place-items:center;border-radius:5px;background:var(--panel);border:1px solid var(--line);font-size:14px;transition:background .15s}
+.seq b.scan{background:var(--soft2);border-color:var(--sup)}
+.seq b.hit{background:var(--sup);color:#fff;border-color:var(--sup)}
+.seq b.pam{background:var(--soft);border-color:var(--acc)}
+.seq b.cut{margin-right:14px;box-shadow:9px 0 0 -6px var(--acc)}
+svg text{font-family:"Noto Sans KR",sans-serif}
+.note{font-size:13px;color:var(--mute);margin:0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>질문 가지치기 랩</h1>
+    <p>질문 하나를 풀면, 다음 질문이 열립니다. 꼬리에 꼬리를 무는 과학 탐험.</p>
+  </div>
+  <div class="hud">
+    <span class="pill" id="score">발견한 질문 1 / 8</span>
+    <span class="pill" id="xp">XP 0</span>
+    <button id="reset" type="button">처음부터</button>
+  </div>
+</header>
+<main>
+  <section class="card" id="mapbox" aria-label="질문 지도">
+    <h2>나의 질문 지도</h2>
+    <svg id="map" viewBox="0 0 360 470" role="img" aria-label="질문들이 가지처럼 이어진 지도"></svg>
+    <div class="legend"><span><i style="background:var(--done)"></i>해결</span><span><i style="background:var(--acc)"></i>지금 도전 가능</span><span><i style="border:2px dashed var(--mute)"></i>잠김</span></div>
+  </section>
+  <article class="card" id="node" aria-live="polite"></article>
+</main>
+<div id="toast" role="status"></div>
+<script>
+{
+const lock='<svg class="lockicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+const N={
+hulk:{x:180,y:50,short:'헐크',tag:['생명과학','DNA·방사선'],
+ q:'헐크는 어떻게 초록 거인이 됐을까?',
+ body:`<p>만화 속 브루스 배너는 <b>감마선</b>을 맞고 헐크가 됩니다. 정말 방사선이 몸을 바꿀 수 있을까요? 열쇠는 우리 몸의 설계도, <b>DNA</b>에 있어요.</p>
+<p>DNA는 꼬인 사다리 모양이고, 사다리 가로대는 A·T·G·C 네 글자로 된 염기쌍이에요. 이 글자의 순서가 몸을 만드는 <b>유전자</b>입니다. 감마선처럼 강한 방사선은 이 사다리를 <b>끊어 버려요</b>.</p>
+<p>세포는 끊어진 곳을 대부분 고치지만, 가끔 잘못 이어 붙여 글자가 바뀝니다. 이것이 <b>돌연변이</b>예요. 그런데 현실에서 돌연변이는 초능력보다 세포 손상이나 암으로 이어지는 경우가 훨씬 많아요.</p>`,
+ viz:'dna',
+ ai:'“감마선을 맞으면 정말 몸이 커질 수 있어?”라고 AI에게 물어보세요. 그리고 AI의 답이 위 시뮬레이션의 “수선 실패 = 돌연변이” 원리와 맞는지 직접 확인해 보세요.',
+ quiz:{q:'감마선이 세포에 주는 가장 직접적인 영향은?',o:['DNA 사다리를 끊어 유전 정보를 손상시킨다','근육 세포에 에너지를 바로 공급한다','피부 색소를 초록색으로 칠한다'],a:0,
+ why:'맞아요! 방사선은 DNA를 끊고, 잘못 수선된 자리에서 돌연변이가 생깁니다.'},
+ next:['crispr','scale']},
+crispr:{x:90,y:170,short:'유전자 가위',tag:['생명과학','CRISPR'],
+ from:'유전자를 배웠다면…',
+ q:'그럼 나도 유전자를 원하는 대로 고칠 수 있을까?',
+ body:`<p>방사선은 DNA를 <b>아무 데나</b> 끊어요. 그런데 과학자들은 원하는 <b>딱 한 곳</b>만 자르는 도구를 찾아냈어요. 바로 유전자 가위 <b>CRISPR-Cas9</b>입니다. (2020년 노벨 화학상)</p>
+<p>원리는 “주소 찾기”예요. <b>가이드 RNA</b>가 찾고 싶은 글자 순서를 들고 다니고, <b>Cas9 단백질</b>이 DNA를 훑다가 같은 순서를 만나면 그 자리를 잘라요. 단, 바로 뒤에 <b>NGG</b>라는 표지(PAM)가 있어야 해요.</p>
+<p>잘린 자리를 세포가 고칠 때 유전자를 끄거나 새 글자를 넣을 수 있어요. 겸상 적혈구 빈혈 치료제가 이 방법으로 실제 승인을 받았답니다.</p>`,
+ viz:'crispr',
+ ai:'AI에게 “CRISPR로 헐크를 만들 수 있어?”라고 물어보세요. AI가 말한 이유 중 “유전자 하나로는 키·근육이 결정되지 않는다”는 내용이 있는지 확인해 보세요.',
+ quiz:{q:'Cas9이 “어디를 자를지” 알아내는 방법은?',o:['가이드 RNA와 같은 글자 순서를 DNA에서 찾는다','DNA에서 가장 긴 유전자를 고른다','방사선이 맞은 곳을 따라간다'],a:0,
+ why:'정답! 가이드 RNA가 주소, Cas9이 가위예요. 주소가 틀리면 엉뚱한 곳을 자를 수도 있어요.'},
+ next:['optics','ethics']},
+scale:{x:270,y:170,short:'몸집 법칙',tag:['물리','제곱-세제곱 법칙'],
+ from:'헐크처럼 커진다면…',
+ q:'사람이 갑자기 3배 커지면 몸이 버틸 수 있을까?',
+ body:`<p>키가 2배가 되면 몸무게도 2배일까요? 아니에요! 몸은 <b>가로·세로·높이</b>가 모두 2배가 되니까 부피와 몸무게는 2×2×2 = <b>8배</b>가 돼요.</p>
+<p>그런데 몸무게를 받치는 뼈의 힘은 뼈의 <b>단면적</b>(가로×세로)에 비례해서 2×2 = 4배만 늘어요. 그래서 뼈 1cm²가 버텨야 하는 무게는 <b>2배</b>가 됩니다.</p>
+<p>이것을 <b>제곱-세제곱 법칙</b>이라고 해요. 코끼리 다리가 기둥처럼 굵은 이유, 거대 곤충이 영화 속에만 있는 이유가 여기 있어요.</p>`,
+ viz:'scale',
+ ai:'AI에게 “키 3m 거인의 뼈는 얼마나 굵어야 해?”라고 물어보고, 위 막대그래프로 AI의 계산을 검산해 보세요.',
+ quiz:{q:'모양은 그대로, 키만 2배가 되면 몸무게는?',o:['2배','4배','8배'],a:2,
+ why:'정답! 길이가 k배면 부피와 몸무게는 k³배. 2³ = 8배예요.'},
+ next:['optics','ant']},
+optics:{x:180,y:300,short:'투명인간',tag:['물리','빛의 굴절'],
+ from:'다른 영웅도 궁금하다면…',
+ q:'판타스틱 4의 투명인간, 광학으로 가능할까?',
+ body:`<p>우리가 유리를 “볼 수 있는” 이유는 빛이 유리 경계에서 <b>꺾이고(굴절)</b> 일부가 <b>반사</b>되기 때문이에요. 꺾이는 정도는 물질마다 다른 <b>굴절률 n</b>이 정해요. (공기 1.00, 물 1.33, 유리 약 1.5)</p>
+<p>그렇다면 물체의 굴절률이 주변과 <b>똑같으면</b>? 빛이 꺾이지도 반사되지도 않고 그대로 지나가서, 물체가 <b>사라진 것처럼</b> 보여요. 유리 막대를 식용유(n ≈ 1.47)에 넣으면 실제로 거의 안 보인답니다.</p>
+<p>꺾이는 각도는 <b>스넬의 법칙</b> n₁·sinθ₁ = n₂·sinθ₂ 로 계산해요. 아래에서 굴절률을 바꿔 블록을 사라지게 해 보세요.</p>`,
+ viz:'optics',
+ ai:'AI에게 “완전히 투명해진 사람은 앞을 볼 수 있을까?”라고 물어보세요. 힌트: 눈의 망막은 빛을 흡수해야 봅니다. AI의 답이 이 원리와 맞나요?',
+ quiz:{q:'투명한 물체가 완전히 안 보이려면?',o:['물체를 아주 얇게 만든다','물체의 굴절률을 주변과 같게 만든다','물체에 빛을 더 세게 비춘다'],a:1,
+ why:'정답! 굴절률이 같으면 경계에서 빛이 꺾이지도 반사되지도 않아요.'},
+ next:['eye','meta']},
+ethics:{x:60,y:300,short:'편집 윤리',soon:1,q:'유전자 편집, 어디까지 허용해야 할까?'},
+ant:{x:300,y:300,short:'개미의 힘',soon:1,q:'개미는 왜 자기 몸무게의 수십 배를 들 수 있을까?'},
+eye:{x:110,y:420,short:'투명인간의 눈',soon:1,q:'투명인간은 앞을 볼 수 있을까?'},
+meta:{x:250,y:420,short:'투명 망토',soon:1,q:'메타물질로 투명 망토를 만들 수 있을까?'}
+};
+const ids=Object.keys(N);
+const parents=id=>ids.filter(p=>(N[p].next||[]).includes(id));
+let S={done:[],cur:'hulk',xp:0};
+const load=d=>{if(d&&Array.isArray(d.done))S={done:d.done.filter(i=>N[i]),cur:N[d.cur]?d.cur:'hulk',xp:+d.xp||0}};
+try{load(JSON.parse(localStorage.getItem('qtree1')||'null'))}catch(e){}
+const save=()=>{try{localStorage.setItem('qtree1',JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>S);
+const isDone=id=>S.done.includes(id);
+const isOpen=id=>id==='hulk'||parents(id).some(isDone);
+const $=s=>document.querySelector(s);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)};
+
+function drawMap(fresh=[]){
+  let s='';
+  ids.forEach(p=>(N[p].next||[]).forEach(c=>{
+    const a=N[p],b=N[c],on=isDone(p);
+    s+=`<path d="M${a.x} ${a.y+22} C${a.x} ${(a.y+b.y)/2},${b.x} ${(a.y+b.y)/2},${b.x} ${b.y-22}" fill="none" stroke="${on?'var(--ink)':'var(--mute)'}" stroke-width="${on?3:2}" stroke-dasharray="${on?'0':'5 6'}" opacity="${on?1:.5}"/>`;
+  }));
+  ids.forEach(id=>{
+    const n=N[id],d=isDone(id),o=isOpen(id),cur=S.cur===id,soon=n.soon;
+    const fill=d?'var(--done)':o&&!soon?'var(--acc)':'var(--panel)';
+    const stroke=o?'var(--ink)':'var(--mute)';
+    const label=o?n.short:'???';
+    const txt=d?'var(--bg)':o&&!soon?'#fff':'var(--mute)';
+    const cls=fresh.includes(id)?' class="pop"':'';
+    s+=`<g${cls} data-id="${id}" tabindex="${o&&!soon?0:-1}" role="button" aria-label="${o?n.q:'잠긴 질문'}" style="cursor:${o&&!soon?'pointer':'default'};${fresh.includes(id)?'transform-origin:'+n.x+'px '+n.y+'px':''}">
+      ${cur?`<circle cx="${n.x}" cy="${n.y}" r="31" fill="none" stroke="var(--sup)" stroke-width="3"/>`:''}
+      <circle cx="${n.x}" cy="${n.y}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="2.5" ${o?'':'stroke-dasharray="4 4"'}/>
+      <text x="${n.x}" y="${n.y+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${txt}">${d?'✓':o?(soon?'…':'?'):''}</text>
+      <text x="${n.x}" y="${n.y+44}" text-anchor="middle" font-size="13" font-weight="700" fill="${o?'var(--ink)':'var(--mute)'}">${label}${soon&&o?' (준비 중)':''}</text>
+    </g>`;
+  });
+  $('#map').innerHTML=s;
+  const found=ids.filter(isOpen).length;
+  $('#score').textContent=`발견한 질문 ${found} / ${ids.length}`;
+  $('#xp').textContent=`XP ${S.xp}`;
+}
+$('#map').addEventListener('click',e=>{const g=e.target.closest('g[data-id]');if(g)go(g.dataset.id)});
+$('#map').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('g[data-id]');if(g){e.preventDefault();go(g.dataset.id)}}});
+
+function go(id){
+  const n=N[id];
+  if(!isOpen(id)){toast('먼저 앞의 질문을 해결하세요');return}
+  if(n.soon){toast('이 질문은 다음 시즌에 열려요');return}
+  S.cur=id;save();render();drawMap();
+  $('#node').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+}
+
+function nextCards(n,anim){
+  return n.next.map((c,i)=>{const m=N[c];
+    if(m.soon)return `<div class="q soon${anim?' pop':''}" style="animation-delay:${i*.12}s"><small>다음 시즌</small><span>${m.q}</span></div>`;
+    return `<button type="button" class="q${anim?' pop':''}" data-go="${c}" style="animation-delay:${i*.12}s"><small>${isDone(c)?'해결함 ✓':'새 질문'}</small><span>${m.q}</span></button>`}).join('');
+}
+
+function render(anim=false){
+  const id=S.cur,n=N[id],d=isDone(id);
+  $('#node').innerHTML=`
+  <div>${n.tag.map(t=>`<span class="tag">${t}</span>`).join('')}${n.from?`<span class="tag" style="background:var(--soft);color:var(--acc)">${n.from}</span>`:''}
+  <h2>${n.q}</h2></div>
+  <div class="body">${n.body}</div>
+  <div class="viz" id="viz"></div>
+  <div class="ai"><strong>AI와 함께 검증하기</strong><br>${n.ai}</div>
+  <div class="quiz"><h3>확인 퀴즈: ${n.quiz.q}</h3>
+    <div class="opts">${n.quiz.o.map((o,i)=>`<button type="button" class="opt${d&&i===n.quiz.a?' ok':''}" data-i="${i}">${o}</button>`).join('')}</div>
+    <p class="fb" id="fb">${d?n.quiz.why:'정답을 맞히면 다음 질문이 열려요.'}</p></div>
+  <div class="next" id="next">${d?`<div class="unlock">새로 열린 질문</div><h3>다음엔 뭐가 궁금해?</h3><p class="sub">카드를 눌러 다음 개념으로 가지를 뻗어 보세요.</p><div class="nexts">${nextCards(n,anim)}</div>`
+   :`<h3 style="color:var(--mute)">다음 질문</h3><div class="nexts">${n.next.map(()=>`<div class="q locked">${lock}<small>잠김</small><span>퀴즈를 풀면 열려요</span></div>`).join('')}</div>`}</div>`;
+  VIZ[n.viz]($('#viz'));
+  $('#node').querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.i,b));
+  $('#node').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+
+function answer(i,b){
+  const n=N[S.cur];
+  if(i!==n.quiz.a){b.classList.remove('no');void b.offsetWidth;b.classList.add('no');$('#fb').textContent='아쉬워요. 위 시각화를 다시 움직여 보고 생각해 볼까요?';return}
+  if(isDone(S.cur)){b.classList.add('ok');return}
+  const before=ids.filter(isOpen);
+  S.done.push(S.cur);S.xp+=100;save();
+  const fresh=ids.filter(x=>isOpen(x)&&!before.includes(x));
+  render(true);drawMap(fresh);
+  toast(`+100 XP · 새 질문 ${fresh.length}개 열림!`);
+  setTimeout(()=>$('#next').scrollIntoView({behavior:'smooth',block:'nearest'}),150);
+}
+
+const VIZ={
+dna(el){
+  el.innerHTML=`<h3>DNA에 감마선 쏘아 보기</h3>
+  <div class="ctrl"><label for="dose">방사선 세기</label><input id="dose" type="range" min="0" max="10" value="4"><span id="dv"></span>
+  <button class="btn" id="fix" type="button">수선 효소 출동</button></div>
+  <svg id="dsvg" width="100%" height="150" role="img" aria-label="DNA 이중나선"></svg>
+  <p class="read" id="dr"></p>`;
+  const svg=el.querySelector('#dsvg'),R=24,order=[7,15,2,19,11,4,22,9,17,0,13,20,5,23,1,10,18,3,14,8,21,6,16,12];
+  let fixed=false;
+  const draw=()=>{
+    const w=svg.clientWidth||600,dose=+el.querySelector('#dose').value,br=order.slice(0,Math.round(dose*1.6)),mut=br.filter((_,i)=>i%4===1);
+    el.querySelector('#dv').textContent=['없음','','약함','','','보통','','','강함','','매우 강함'][dose]||dose;
+    let s='',p1='',p2='';
+    for(let i=0;i<R;i++){const x=20+i*(w-40)/(R-1),a=Math.sin(i*.55)*45,y1=75-a,y2=75+a;
+      p1+=(i?'L':'M')+x+' '+y1;p2+=(i?'L':'M')+x+' '+y2;
+      const isB=br.includes(i),isM=mut.includes(i);
+      const c=fixed?(isM?'var(--sup)':'var(--mute)'):(isB?'var(--acc)':'var(--mute)');
+      if(isB&&!fixed)s+=`<line x1="${x}" y1="${y1}" x2="${x}" y2="${(y1+y2)/2-6}" stroke="${c}" stroke-width="4"/><line x1="${x}" y1="${(y1+y2)/2+6}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width="4"/><text x="${x}" y="${(y1+y2)/2+5}" font-size="14" text-anchor="middle" fill="var(--acc)" font-weight="700">×</text>`;
+      else s+=`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width="${fixed&&isM?5:3}" opacity="${fixed&&isM?1:.55}"/>`;}
+    s=`<path d="${p1}" fill="none" stroke="var(--ink)" stroke-width="3"/><path d="${p2}" fill="none" stroke="var(--ink)" stroke-width="3"/>`+s;
+    svg.innerHTML=s;
+    el.querySelector('#dr').innerHTML=fixed?`끊어진 ${br.length}곳 중 <strong>${br.length-mut.length}곳은 정상 수선</strong>, <strong style="color:var(--sup)">${mut.length}곳은 잘못 이어져 돌연변이</strong>가 되었어요 (파란 가로대).`
+      :br.length?`가로대 <strong>${br.length}곳이 끊어졌어요.</strong> 세포의 수선 효소를 출동시켜 보세요.`:'방사선이 없으면 DNA는 멀쩡해요. 슬라이더를 올려 보세요.';
+  };
+  el.querySelector('#dose').oninput=()=>{fixed=false;draw()};
+  el.querySelector('#fix').onclick=()=>{fixed=true;draw()};
+  const ro=new ResizeObserver(draw);ro.observe(svg);draw();
+},
+crispr(el){
+  const dna='TTACGGATCATGCCATTGGAACGTCAGGTACCTGA';
+  const guides=[{g:'GCCAUUGG',l:'가이드 A'},{g:'GAACGUCA',l:'가이드 B'},{g:'UUUGGCCA',l:'가이드 C'}];
+  el.innerHTML=`<h3>Cas9 가위로 목표 유전자 자르기</h3>
+  <p class="note">가이드 RNA를 고르고 Cas9을 출발시키세요. 같은 글자 순서 바로 뒤에 표지 NGG가 있어야 자를 수 있어요. (RNA에서는 T 대신 U를 씁니다)</p>
+  <div class="ctrl" id="gs">${guides.map((g,i)=>`<button type="button" class="btn alt${i?'':' on'}" data-g="${i}">${g.l}: ${g.g}</button>`).join('')}</div>
+  <div class="seq" id="sq">${[...dna].map(c=>`<b>${c}</b>`).join('')}</div>
+  <div class="ctrl"><button class="btn" id="run" type="button">Cas9 출발</button></div>
+  <p class="read" id="cr">DNA 한 가닥을 보여 줘요. 실제 가이드 RNA는 20글자 정도예요.</p>`;
+  let gi=0,timer;
+  const tiles=[...el.querySelectorAll('.seq b')];
+  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{gi=+b.dataset.g;el.querySelectorAll('[data-g]').forEach(x=>x.classList.toggle('on',x===b));clear()});
+  const clear=()=>{clearInterval(timer);tiles.forEach(t=>t.className='')};
+  el.querySelector('#run').onclick=()=>{
+    clear();const g=guides[gi].g.replace(/U/g,'T'),L=g.length;let p=0;
+    const step=()=>{
+      tiles.forEach(t=>t.className='');
+      if(p>dna.length-L-3){clearInterval(timer);el.querySelector('#cr').innerHTML=`<strong>자를 곳을 찾지 못했어요.</strong> 이 순서가 DNA에 없거나, 뒤에 NGG 표지가 없어요.`;return}
+      for(let k=0;k<L;k++)tiles[p+k].className='scan';
+      if(dna.substr(p,L)===g&&dna.substr(p+L+1,2)==='GG'){
+        clearInterval(timer);
+        for(let k=0;k<L;k++)tiles[p+k].className='hit';
+        for(let k=0;k<3;k++)tiles[p+L+k].className='pam';
+        tiles[p+L-4].classList.add('cut');
+        el.querySelector('#cr').innerHTML=`<strong>싹둑!</strong> ${p+1}번째 글자부터 일치, 뒤에 표지 ${dna.substr(p+L,3)} 확인. 표지 앞 3번째 자리에서 DNA가 잘렸어요.`;return}
+      p++;
+    };
+    const fast=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if(fast){while(timer!==-1&&p<=dna.length){const before=p;step();if(p===before)break}}else timer=setInterval(step,110);
+  };
+},
+scale(el){
+  el.innerHTML=`<h3>몸을 키우면 무엇이 얼마나 늘어날까?</h3>
+  <div class="ctrl"><label for="k">키 배율</label><input id="k" type="range" min="1" max="5" step="0.1" value="3"><strong id="kv"></strong></div>
+  <div class="bars" id="bars"></div>
+  <p class="read" id="sr"></p>`;
+  const rows=[['키',k=>k,'var(--mute)'],['뼈 단면적',k=>k*k,'var(--sup)'],['몸무게',k=>k**3,'var(--acc)'],['뼈 1cm²의 부담',k=>k,'var(--ink)']];
+  const draw=()=>{const k=+el.querySelector('#k').value;el.querySelector('#kv').textContent=k.toFixed(1)+'배';
+    el.querySelector('#bars').innerHTML=rows.map(([l,f,c])=>`<div class="row"><span>${l}</span><div class="track"><div class="fill" style="width:${f(k)/125*100}%;background:${c}"></div></div><span class="v">${f(k).toFixed(1)}배</span></div>`).join('');
+    el.querySelector('#sr').innerHTML=k>=2.5?`몸무게는 <strong>${(k**3).toFixed(0)}배</strong>인데 뼈 단면적은 ${(k*k).toFixed(0)}배뿐. 뼈가 받는 압력이 ${k.toFixed(1)}배라 <strong>넓적다리뼈가 부러질 위험</strong>이 커져요.`:`길이가 조금만 늘어도 몸무게는 세제곱으로 늘어요. 슬라이더를 끝까지 올려 보세요.`};
+  el.querySelector('#k').oninput=draw;draw();
+},
+optics(el){
+  el.innerHTML=`<h3>빛을 쏘아 블록을 사라지게 하기</h3>
+  <div class="ctrl"><label for="nb">블록 굴절률</label><input id="nb" type="range" min="1" max="2" step="0.01" value="1.5"><strong id="nbv"></strong></div>
+  <div class="ctrl"><span style="font-weight:700">주변 물질</span>${[['공기',1],['물',1.33],['식용유',1.47]].map(([l,v],i)=>`<button type="button" class="btn alt${i?'':' on'}" data-m="${v}">${l} ${v.toFixed(2)}</button>`).join('')}</div>
+  <svg id="osvg" width="100%" height="230" role="img" aria-label="빛의 굴절 시뮬레이션"></svg>
+  <p class="read" id="or"></p>`;
+  let nm=1;const svg=el.querySelector('#osvg');
+  el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{nm=+b.dataset.m;el.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+  const draw=()=>{
+    const w=svg.clientWidth||600,nb=+el.querySelector('#nb').value;el.querySelector('#nbv').textContent=nb.toFixed(2);
+    const t1=40*Math.PI/180,t2=Math.asin(nm*Math.sin(t1)/nb),top=70,bot=160,cx=w*.42;
+    const x0=cx-top*Math.tan(t1),xb=cx+(bot-top)*Math.tan(t2),xe=xb+(230-bot)*Math.tan(t1);
+    const diff=Math.abs(nb-nm),vis=Math.min(1,diff/0.35);
+    const bg=nm===1?'transparent':nm<1.4?'var(--soft2)':'#e8c76a33';
+    svg.innerHTML=`<rect x="0" y="0" width="${w}" height="230" fill="${bg}"/>
+      <rect x="${w*.12}" y="${top}" width="${w*.76}" height="${bot-top}" fill="var(--sup)" fill-opacity="${.04+vis*.22}" stroke="var(--ink)" stroke-opacity="${vis}" stroke-width="2.5" rx="4"/>
+      <line x1="${cx}" y1="${top-40}" x2="${cx}" y2="${top+40}" stroke="var(--mute)" stroke-dasharray="4 4"/>
+      <line x1="${x0}" y1="0" x2="${cx}" y2="${top}" stroke="var(--acc)" stroke-width="4"/>
+      <line x1="${cx}" y1="${top}" x2="${xb}" y2="${bot}" stroke="var(--acc)" stroke-width="4"/>
+      <line x1="${xb}" y1="${bot}" x2="${xe}" y2="230" stroke="var(--acc)" stroke-width="4"/>
+      <line x1="${cx}" y1="${top}" x2="${cx+(bot-top)*Math.tan(t1)}" y2="${bot}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="3 5" opacity=".6"/>
+      ${vis>.05?`<line x1="${cx}" y1="${top}" x2="${cx+top*Math.tan(t1)}" y2="0" stroke="var(--acc)" stroke-width="2" opacity="${vis*.7}"/>`:''}
+      <text x="${w*.12+8}" y="${top+20}" font-size="13" fill="var(--ink)" opacity="${Math.max(.25,vis)}" font-weight="700">블록 n = ${nb.toFixed(2)}</text>
+      <text x="8" y="${top-8}" font-size="13" fill="var(--mute)">빛 (입사각 40°)</text>`;
+    const deg=(t2*180/Math.PI).toFixed(1);
+    el.querySelector('#or').innerHTML=diff<0.02?`<strong>블록이 사라졌어요!</strong> 굴절률이 주변과 같아서 빛이 꺾이지도 반사되지도 않아요.`
+      :`빛이 블록 안에서 <strong>${deg}°</strong>로 꺾였어요 (점선은 꺾이지 않았을 때의 길). 블록 굴절률을 주변(${nm.toFixed(2)})과 맞춰 보세요.`;
+  };
+  el.querySelector('#nb').oninput=draw;
+  const ro=new ResizeObserver(draw);ro.observe(svg);draw();
+}
+};
+
+$('#reset').onclick=()=>{S={done:[],cur:'hulk',xp:0};save();render();drawMap();toast('처음 질문으로 돌아왔어요')};
+render();drawMap();
+}
+</script>
+</body>
+</html>
