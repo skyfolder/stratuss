@@ -1,0 +1,250 @@
+/* 호기심 탐험 랩 - 공통 셸
+   노드 모듈은 Lab.register({...}) 로, 준비 중 질문은 Lab.stub([...]) 로 등록합니다.
+   셸은 등록된 목록(레지스트리)만 읽어 추천, 질문 지도, 잠금 해제, XP, 탐구 기록, 보호자 보고서를 처리합니다.
+   입력 정보와 기록은 메모리에만 있고, 저장하거나 전송하지 않습니다. */
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)};
+const hhmm=()=>new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+const today=()=>{const d=new Date();return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
+
+const R={},ORDER=[];
+let P=null,XP=0,S={},cur=null,view='start',parentOK=false,DL=null;
+const GRADE={e5:'초등 5학년',e6:'초등 6학년',m1:'중학교 1학년',m2:'중학교 2학년',m3:'중학교 3학년',etc:'기타'};
+const lvOf=g=>g&&g[0]==='m'?'m':'e';
+const AREA={'지구와 우주':['a-earth','fa-earth-asia'],'식물과 동물':['a-life','fa-leaf'],'도구와 기계':['a-tool','fa-gear'],'인체':['a-body','fa-heart-pulse'],'생명과 유전':['a-gene','fa-dna'],'물질과 에너지':['a-phys','fa-atom']};
+const ar=m=>AREA[m.area]||['a-earth','fa-lightbulb'];
+const icon=m=>`<span class="ic"><i class="fa-solid ${esc(m.icon||ar(m)[1])}" aria-hidden="true"></i></span>`;
+
+function add(m){if(!m||!m.id||R[m.id])return;R[m.id]=m;ORDER.push(m.id);if(m.css){const st=document.createElement('style');st.textContent=m.css;document.head.appendChild(st)}}
+const Lab={
+  register(m){add({...m,live:true})},
+  stub(list){(list||[]).forEach(m=>add({...m,live:false}))},
+  util:{esc,clamp,reduce,toast},
+  start
+};
+window.Lab=Lab;
+
+function stream(id){return S[id]||(S[id]={order:Object.keys(S).length,log:[],missions:{},snaps:[],ai:[],quiz:{tries:0,done:false},reflect:'',complete:false})}
+const hud=()=>{$('#xp').textContent='XP '+XP;$('#who').textContent=P?`탐험가 ${P.nick}`:'탐험가 등록 전'};
+const addXP=(n,msg)=>{XP+=n;hud();toast(`+${n} XP · ${msg}`)};
+
+function show(v){
+  view=v;document.body.dataset.v=v;
+  ['start','pick','node','soon','parent'].forEach(k=>$('#v-'+k).hidden=k!==v);
+  document.querySelectorAll('.steps span').forEach(s=>s.classList.toggle('on',s.dataset.s===(v==='soon'?'pick':v)));
+  window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});
+}
+
+/* ---------- onboarding ---------- */
+const EG=['올겨울은 왜 이렇게 따뜻해?','바다가 뜨거워지면 무슨 일이?','헐크는 어떻게 초록 거인이 됐지?','투명인간이 진짜 될 수 있을까?','방귀는 왜 나올까'];
+function bindIntro(){
+  $('#eg').innerHTML=EG.map(t=>`<button type="button" class="chip">${t}</button>`).join('');
+  $('#eg').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const c=$('#cur');c.value=(c.value?c.value.trim()+' ':'')+b.textContent;c.focus()};
+  $('#intro').addEventListener('submit',e=>{
+    e.preventDefault();
+    const nick=$('#nick').value.trim();
+    if(!nick){$('#err').textContent='별명을 적어 주세요.';$('#nick').focus();return}
+    $('#err').textContent='';
+    let age=+$('#age').value||null;
+    const bd=$('#bday').value;
+    if(bd){const [y,m,d]=bd.split('-').map(Number),n=new Date();let a=n.getFullYear()-y;if(n.getMonth()+1<m||(n.getMonth()+1===m&&n.getDate()<d))a--;if(a>0&&a<30)age=a}
+    P={nick,grade:$('#grade').value,age,cur:$('#cur').value.trim()};
+    hud();renderPick();show('pick');
+  });
+}
+
+/* ---------- recommendation (keyword match over the registry) ---------- */
+function recommend(text,grade){
+  const t=text.replace(/\s+/g,' '),lv=lvOf(grade);
+  const all=ORDER.map(id=>R[id]).map(q=>{const hits=(q.kw||[]).filter(k=>t.includes(k));return {q,hits,score:hits.reduce((s,k)=>s+(k.length>1?3:2),0)+(q.lv===lv?1:0)}});
+  const got=all.filter(x=>x.hits.length).sort((a,b)=>(b.q.live-a.q.live)||(b.score-a.score)).slice(0,5);
+  if(!got.some(x=>x.q.live)){
+    const f=all.find(x=>x.q.live&&x.q.featured)||all.find(x=>x.q.live);
+    if(f){const e={...f,hot:1};if(got.length>=5)got[4]=e;else got.push(e)}
+  }
+  for(const x of all){if(got.length>=3)break;if(!got.some(g=>g.q.id===x.q.id)&&(!x.q.lv||x.q.lv===lv))got.push({...x,fill:1})}
+  return got;
+}
+function renderPick(){
+  const recs=recommend(P.cur,P.grade),lv=lvOf(P.grade);
+  $('#pickTitle').textContent=`${P.nick}님의 호기심과 연결된 질문`;
+  $('#pickSub').textContent=P.cur?`“${P.cur.length>60?P.cur.slice(0,60)+'…':P.cur}”에서 찾은 질문이에요. 하나를 골라 탐험을 시작하세요.`:'호기심을 적지 않아서 학년에 맞는 질문을 골랐어요. 하나를 골라 보세요.';
+  $('#picks').innerHTML=recs.map((r,i)=>{
+    const why=r.hits.length?`연결된 말: ${r.hits.slice(0,3).map(h=>`‘${esc(h)}’`).join(' ')}`:r.hot?'지금 뉴스에 나오는 화제의 질문':'학년에 맞춘 추천';
+    return `<button type="button" class="qc ${ar(r.q)[0]}${i===0?' top':''}" data-id="${r.q.id}">${icon(r.q)}
+      <span class="meta"><span class="tag">${esc(r.q.area)}</span>${r.q.live?'<span class="tag w">실험실 열림</span>':'<span class="tag m">준비 중</span>'}${r.q.lv==='m'&&lv==='e'?'<span class="tag m">중학생 도전</span>':''}</span>
+      <span class="q">${esc(r.q.q)}</span><span class="why">${why}</span><span class="go">${r.q.live?'탐험하기':'미리 보기'} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>`}).join('');
+  const young=(P.age&&P.age<14)||['e5','e6','m1'].includes(P.grade);
+  $('#minor').textContent=young?'실서비스라면 이 단계에서 보호자 동의를 확인해요(만 14세 미만). 이 데모는 아무것도 저장하지 않아요.':'';
+  renderAtlas();
+}
+function renderAtlas(){
+  const areas=[...new Set(ORDER.map(id=>R[id].area))];
+  $('#atlas').innerHTML=`<h3>전체 질문 지도</h3><p class="note" style="margin:0 0 8px">테두리가 진한 질문은 실험실이 열린 노드, 채워진 질문은 마친 단원이에요.</p>`+
+    areas.map(a=>`<div class="ar"><b>${esc(a)}</b><div class="dots">${ORDER.filter(id=>R[id].area===a).map(id=>{const m=R[id],dn=S[id]&&S[id].complete;
+      return m.live?`<button type="button" class="d live${dn?' done':''}" data-id="${id}">${esc(m.short||m.q)}</button>`:`<span class="d">${esc(m.short||m.q)}</span>`}).join('')}</div></div>`).join('');
+}
+function choose(id){const m=R[id];if(!m)return;if(m.live)openNode(id);else{$('#soonQ').textContent=m.q;
+  const lives=ORDER.filter(i=>R[i].live);
+  $('#soonBtns').innerHTML=lives.map(i=>`<button class="btn" type="button" data-id="${i}">${esc(R[i].short||'열린 노드')} 노드 탐험하기</button>`).join('')+`<button class="btn alt" type="button" data-back="1">추천 질문으로 돌아가기</button>`;
+  show('soon')}}
+
+/* ---------- node frame ---------- */
+function openNode(id){
+  const m=R[id],st=stream(id);cur=id;
+  $('#nTags').innerHTML=(m.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')+`<span class="tag w">${lvOf(P.grade)==='m'?'중학생 단계':'초등 단계'}</span>`;
+  $('#nQ').textContent=m.q;
+  $('#nFrom').textContent=P.cur?`${P.nick}님이 궁금해한 “${P.cur.length>40?P.cur.slice(0,40)+'…':P.cur}”에서 출발했어요.`:`${P.nick}님, 이 질문부터 탐험해 볼까요?`;
+  if(!st.log.length)st.log.push({t:hhmm(),x:`‘${m.q}’ 탐구 시작`});
+  show('node');
+  const el=$('#mod');el.innerHTML='';
+  const ctx={
+    profile:{nick:P.nick,grade:P.grade,level:lvOf(P.grade)},
+    addXP,toast,
+    log:x=>st.log.push({t:hhmm(),x}),
+    mission:mid=>{if(st.missions[mid])return;const ms=(m.missions||[]).find(z=>z.id===mid);if(!ms)return;st.missions[mid]=hhmm();st.log.push({t:hhmm(),x:`미션 성공: ${ms.short||ms.t}`});renderMissions();addXP(ms.xp||50,'미션 성공!')},
+    util:Lab.util
+  };
+  m.mount(el,ctx);
+  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';
+  renderMissions();renderAI();renderQuiz(false);renderReflect();
+}
+function renderMissions(){const m=R[cur],st=stream(cur);
+  $('#missions').innerHTML=(m.missions||[]).map(z=>`<div class="ms${st.missions[z.id]?' done':''}"><span class="ck">${st.missions[z.id]?'✓':''}</span><span>${esc(z.t)}</span><span class="xp">+${z.xp||50} XP</span></div>`).join('')}
+function renderAI(){const m=R[cur],st=stream(cur),a=m.ai||{checks:[]};
+  $('#aiBox').innerHTML=`<strong>AI와 함께 검증하기</strong><br>${esc(a.prompt)}${a.checks.map((c,i)=>`<label><input type="checkbox" data-i="${i}"${st.ai[i]?' checked':''}>${esc(c)}</label>`).join('')}<p class="note" id="aiRes"></p>`;
+  const upd=()=>{const n=a.checks.filter((_,i)=>st.ai[i]).length;$('#aiRes').textContent=n===a.checks.length?'좋아요! AI의 답을 근거와 함께 검증했어요. 이것이 AI와 협업하는 과학자의 태도예요.':`체크 ${n}/${a.checks.length}. 빠진 내용이 있으면 AI에게 “근거가 뭐야?”라고 다시 물어보세요.`};
+  $('#aiBox').querySelectorAll('input').forEach(c=>c.onchange=()=>{st.ai[+c.dataset.i]=c.checked;upd()});upd();
+}
+function renderQuiz(anim){const m=R[cur],st=stream(cur),z=m.quiz;
+  $('#quizQ').textContent='확인 퀴즈: '+z.q;
+  $('#opts').innerHTML=z.o.map((o,i)=>`<button type="button" class="opt${st.quiz.done&&i===z.a?' ok':''}" data-i="${i}">${esc(o)}</button>`).join('');
+  $('#fb').textContent=st.quiz.done?z.why:'정답을 맞히면 다음 질문이 열려요.';
+  const nx=(m.next||[]).map(i=>R[i]).filter(Boolean);
+  $('#next').innerHTML=st.quiz.done?`<h3 style="font-size:22px;margin-bottom:4px">다음엔 뭐가 궁금해?</h3><p class="note" style="margin-bottom:12px">이 질문에서 가지를 뻗은 질문들이 열렸어요.</p><div class="cards">${nx.map((q,i)=>q.live
+      ?`<button type="button" class="qc ${ar(q)[0]}${anim?' pop':''}" data-id="${q.id}" style="animation-delay:${i*.12}s">${icon(q)}<span class="meta"><span class="tag">새로 열림</span><span class="tag w">실험실 열림</span></span><span class="q">${esc(q.q)}</span></button>`
+      :`<div class="qc ${ar(q)[0]}${anim?' pop':''}" style="animation-delay:${i*.12}s">${icon(q)}<span class="meta"><span class="tag">새로 열림</span><span class="tag m">준비 중</span></span><span class="q">${esc(q.q)}</span></div>`).join('')}</div><div style="margin-top:14px"><button class="btn alt" type="button" data-pick="1">다른 추천 질문 보기</button></div>`
+    :`<h3 style="font-size:22px;color:var(--mute);margin-bottom:10px">다음 질문</h3><div class="cards">${nx.map(()=>`<div class="lock">잠김<br>퀴즈를 풀면 열려요</div>`).join('')}</div>`;
+}
+function renderReflect(){const st=stream(cur);
+  $('#reflect').hidden=!st.quiz.done;$('#refTxt').value=st.reflect;
+  $('#doneBox').innerHTML=st.complete?`<div class="done-banner"><b>단원 완료!</b> 탐구 기록이 보호자용 수행평가 보고서로 정리됐어요. 위쪽의 ‘보호자 보기’에서 확인할 수 있어요.</div>`:'';
+}
+
+function figToStatic(svg,n){
+  const w=Math.round(svg.clientWidth||640),h=Math.round(+svg.getAttribute('height')||svg.clientHeight||300);
+  let s=svg.innerHTML.replace(/class="flow"/g,'');
+  const ids=[...new Set([...s.matchAll(/id="([^"]+)"/g)].map(x=>x[1]))];
+  ids.forEach(id=>{s=s.split(`id="${id}"`).join(`id="${id}_s${n}"`).split(`url(#${id})`).join(`url(#${id}_s${n})`)});
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(svg.getAttribute('aria-label')||'결과 그림')}">${s}</svg>`;
+}
+let snapN=0;
+function record(){
+  const m=R[cur],st=stream(cur);
+  if(!m.snapshot)return;
+  if(st.snaps.length>=4){toast('기록은 4개까지예요. 보고서에는 가장 중요한 결과만 담아요.');return}
+  const sn=m.snapshot();
+  const memo=$('#recMemo').value.trim();
+  st.snaps.push({t:hhmm(),title:sn.title,values:sn.values,figs:(sn.figs||[]).map(f=>figToStatic(f,++snapN)),memo});
+  st.log.push({t:hhmm(),x:`결과 기록: ${sn.title}${memo?` (메모: ${memo})`:''}`});
+  $('#recN').textContent=st.snaps.length;$('#recMemo').value='';
+  if(st.snaps.length===1)addXP(20,'첫 탐구 기록!');else toast('보고서에 결과를 담았어요');
+}
+
+function bindNode(){
+  $('#recBtn').onclick=record;
+  $('#opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;const m=R[cur],st=stream(cur),i=+b.dataset.i;
+    if(st.quiz.done){if(i===m.quiz.a)b.classList.add('ok');return}
+    st.quiz.tries++;
+    if(i!==m.quiz.a){b.classList.remove('no');void b.offsetWidth;b.classList.add('no');$('#fb').textContent=m.quiz.hint||'아쉬워요. 실험실을 다시 움직여 보고 생각해 볼까요?';return}
+    st.quiz.done=true;st.log.push({t:hhmm(),x:`확인 퀴즈 정답 (${st.quiz.tries}번째 시도)`});
+    renderQuiz(true);renderReflect();addXP(100,'새 질문이 열렸어요!');};
+  $('#refBtn').onclick=()=>{const st=stream(cur),v=$('#refTxt').value.trim();
+    if(v.length<10){toast('느낀 점을 한두 문장(10자 이상) 적어 주세요');return}
+    st.reflect=v;
+    if(!st.complete){st.complete=true;st.log.push({t:hhmm(),x:'느낀 점 작성, 단원 완료'});addXP(50,'단원 완료! 보고서가 만들어졌어요')}
+    else toast('느낀 점을 고쳤어요');
+    renderReflect()};
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-id]');
+    if(b&&(b.closest('#picks')||b.closest('#atlas')||b.closest('#soonBtns')||b.closest('#next'))){choose(b.dataset.id);return}
+    if(e.target.closest('[data-back]')||e.target.closest('[data-pick]')){renderPick();show('pick')}
+  });
+  $('#back1').onclick=()=>show('start');
+}
+
+/* ---------- parent report ---------- */
+function rubric(st){
+  const n=Object.keys(st.missions).length;
+  return [
+    ['문제 발견',P.cur.length>=5,'자기 호기심을 글로 적고 질문을 골랐어요','호기심을 적지 않았어요'],
+    ['탐구 수행',st.snaps.length>=2,`결과를 ${st.snaps.length}번 기록하며 비교했어요`,'결과 기록이 2개보다 적어요'],
+    ['자료 해석',n>=2,`조건을 바꾸는 미션 ${n}개를 해냈어요`,'미션을 2개 이상 해 보면 좋아요'],
+    ['AI 협업·검증',st.ai.filter(Boolean).length>=2,'AI 답을 기준에 따라 검증했어요','AI 답을 기준으로 점검해 보면 좋아요'],
+    ['개념 이해',st.quiz.done&&st.quiz.tries<=2,st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'',st.quiz.done?`확인 퀴즈 ${st.quiz.tries}번 만에 정답`:'확인 퀴즈를 아직 풀지 않았어요'],
+    ['성찰',st.reflect.length>=30,'느낀 점과 새 질문을 충분히 적었어요','느낀 점을 조금 더 자세히 적어 보면 좋아요']
+  ];
+}
+function reportHTML(){
+  const ids=Object.keys(S).sort((a,b)=>S[a].order-S[b].order);
+  let h=`<h2>탐구 보고서</h2><p class="meta">학생: ${esc(P?P.nick:'')} · ${esc(P?GRADE[P.grade]:'')} · 작성일 ${today()} · 호기심 탐험 랩에서 자동 정리</p>`;
+  if(!ids.length)return h+'<p class="stub">아직 탐구를 시작한 단원이 없어요.</p>';
+  ids.forEach((id,k)=>{
+    const m=R[id],st=S[id],rp=m.report||{};
+    h+=`<h3>${k+1}단원: ${esc(m.short||m.q)} <span class="${st.complete?'ok':'need'}">(${st.complete?'완료':'진행 중'})</span></h3>
+    <p><b>1. 탐구 동기</b><br>${P.cur?`“${esc(P.cur)}”라는 궁금증에서 시작했다. `:''}추천된 질문 가운데 ‘${esc(m.q)}’를 골라 탐구했다.</p>
+    <p><b>2. 탐구 질문</b><br>${esc(m.q)}</p>
+    <p><b>3. 탐구 방법</b><br>${rp.method||''}</p>
+    <p><b>4. 탐구 과정</b></p><ul>${st.log.slice(-14).map(l=>`<li>${esc(l.t)} ${esc(l.x)}</li>`).join('')}</ul>
+    <p><b>5. 탐구 결과</b></p>${st.snaps.length?st.snaps.map((s,i)=>`<div class="snap"><b>기록 ${i+1}. ${esc(s.title)}</b> <span class="meta">(${esc(s.t)})</span>
+      <table><tbody>${s.values.map(([a,b])=>`<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
+      ${s.memo?`<p>관찰 메모: ${esc(s.memo)}</p>`:''}<div class="figs">${s.figs.join('')}</div></div>`).join(''):'<p class="stub">아직 기록한 결과가 없어요. 실험실 아래 ‘이 결과 기록하기’를 누르면 여기에 들어와요.</p>'}
+    <p><b>6. AI와 함께 검증하기</b><br>${esc((m.ai||{}).prompt||'')}</p><ul>${((m.ai||{}).checks||[]).map((c,i)=>`<li>${st.ai[i]?'<span class="ok">확인함</span>':'<span class="need">확인 안 함</span>'} ${esc(c)}</li>`).join('')}</ul>
+    <p><b>7. 결론</b><br>${rp.conclude?rp.conclude(st,esc):''}${st.quiz.done?` 확인 퀴즈는 ${st.quiz.tries}번째 시도에서 맞혔다.`:' 확인 퀴즈는 아직 풀지 않았다.'}</p>
+    <p><b>8. 느낀 점</b><br>${st.reflect?esc(st.reflect):'<span class="stub">아직 적지 않았어요.</span>'}</p>
+    <p><b>9. 참고 출처</b></p><ul>${(rp.sources||[]).map(([t,u])=>`<li>${esc(t)}${u?` (${esc(u)})`:''}</li>`).join('')}</ul>
+    <p><b>보호자·선생님 참고: 자동 점검</b></p><table><thead><tr><th>평가 요소</th><th>상태</th><th>근거</th></tr></thead><tbody>${rubric(st).map(([a,ok,y,n])=>`<tr><td>${a}</td><td class="${ok?'ok':'need'}">${ok?'충족':'보완'}</td><td>${esc(ok?y:n)}</td></tr>`).join('')}</tbody></table>
+    <p class="meta">자동 점검은 활동 기록으로 만든 참고 자료예요. 실제 평가는 선생님이 합니다.</p>`;
+  });
+  return h;
+}
+function openParent(){$('#report').innerHTML=reportHTML();show('parent')}
+function bindParent(){
+  let back='start',fails=0;
+  $('#parentBtn').onclick=()=>{back=view==='parent'?back:view;if(parentOK){openParent();return}$('#gate').hidden=false;$('#pw').value='';$('#pwErr').textContent='';$('#pw').focus()};
+  $('#gateX').onclick=()=>{$('#gate').hidden=true};
+  $('#gate').addEventListener('keydown',e=>{if(e.key==='Escape')$('#gate').hidden=true});
+  $('#gateF').addEventListener('submit',e=>{e.preventDefault();
+    if($('#pw').value==='1234'){parentOK=true;$('#gate').hidden=true;fails=0;openParent()}
+    else{fails++;$('#pwErr').textContent=fails>=3?'비밀번호가 여러 번 틀렸어요. 보호자에게 확인해 주세요.':'비밀번호가 맞지 않아요.';$('#pw').value='';$('#pw').focus()}});
+  $('#leaveParent').onclick=()=>{parentOK=false;show(back==='parent'?'start':back)};
+  $('#copyRep').onclick=async()=>{try{const c=$('#report').cloneNode(true);c.querySelectorAll('svg').forEach(x=>x.remove());c.style.position='fixed';c.style.left='-9999px';document.body.appendChild(c);const txt=c.innerText;c.remove();await navigator.clipboard.writeText(txt);toast('보고서 내용을 복사했어요')}catch(e){toast('복사가 막혀 있어요. 보고서를 직접 선택해 복사해 주세요')}};
+  $('#saveRep').onclick=async()=>{
+    const doc=`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>탐구 보고서 - ${esc(P?P.nick:'')}</title><style>
+:root{--ink:#1e293b;--mute:#64748b;--line:#e2e8f0;--panel:#fff;--bg:#f8fafc;--sky:#f0f9ff;--cool:#0284c7;--warm:#2563eb}
+body{font:15px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#1e293b;max-width:860px;margin:24px auto;padding:0 18px}
+h2{font-size:28px;color:#0f172a;margin:0 0 4px}h3{font-size:19px;color:#1e3a8a;border-bottom:2px solid #e2e8f0;padding-bottom:4px;margin:24px 0 8px;break-after:avoid}
+.meta{color:#64748b;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #e2e8f0;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f8fafc}
+.figs{display:grid;grid-template-columns:1fr;gap:8px}.figs svg{width:100%;height:auto;border:1px solid #e2e8f0;border-radius:6px}.snap{border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin:8px 0;break-inside:avoid}
+.ok{color:#2563eb;font-weight:700}.need{color:#d97706;font-weight:700}.stub{color:#64748b}svg text{font-family:inherit}
+.tip{background:#f0f9ff;padding:8px 12px;border-radius:8px;font-size:13px}@media print{.tip{display:none}}
+</style></head><body><p class="tip">인쇄하거나 PDF로 저장하려면 브라우저의 인쇄(Ctrl+P, Mac은 ⌘+P)에서 ‘PDF로 저장’을 고르세요.</p>${reportHTML()}</body></html>`;
+    try{await DL.save({filename:`탐구보고서_${(P?P.nick:'학생').replace(/[\\/:*?"<>|]/g,'')}.html`,data:doc});toast('보고서 파일을 저장했어요')}
+    catch(e){toast(e&&e.code==='declined'?'저장을 취소했어요':'여기서는 파일 저장을 쓸 수 없어요. 텍스트로 복사해 주세요')}
+  };
+  /* 파일 저장: Claude 화면에서는 downloads 기능을, 일반 웹(GitHub Pages 등)에서는 브라우저 다운로드를 씁니다. */
+  const blobDL={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/html;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000)}};
+  (async()=>{try{if(window.claude&&window.claude.use){const d=await window.claude.use('downloads');if(d){DL=d;$('#saveRep').hidden=false;return}}}catch(e){}
+    if(!window.claude){DL=blobDL;$('#saveRep').hidden=false}})();
+}
+
+function start(){
+  bindIntro();bindNode();bindParent();
+  $('#reset').onclick=()=>{P=null;XP=0;S={};cur=null;parentOK=false;$('#intro').reset();$('#mod').innerHTML='';hud();show('start');toast('처음 화면으로 돌아왔어요. 입력한 내용과 기록도 지웠어요.')};
+  hud();show('start');
+}
+})();
