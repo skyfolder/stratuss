@@ -2,7 +2,7 @@
 
 노드 한 개 = 파일 하나 + `index.html`에 한 줄. 셸(`shell/lab-shell.js`)은 고칠 필요가 없습니다. 추천, 질문 지도, 잠금 해제, XP, 탐구 기록, 보호자 보고서는 등록된 노드 정보로 자동 처리됩니다.
 
-1. `nodes/<id>.js` 파일 하나를 만들고 `Lab.register({...})`로 등록한다. 견본은 짧은 순서대로 `nodes/hulk-dna.js`, `nodes/invisible.js`, `nodes/elnino.js`.
+1. `nodes/<id>.js` 파일 하나를 만들고 `Lab.register({...})`로 등록한다. 견본은 짧은 순서대로 `nodes/hulk-dna.js`, `nodes/invisible.js`, `nodes/global-circulation.js`(이야기 카드·기록장 질문·그림 세 개를 모두 쓰는 최신 견본), `nodes/elnino.js`(선수 노드 pre 사용 예).
 2. `index.html` 아래쪽 노드 목록에 `<script src="nodes/<id>.js"></script>` 한 줄을 추가한다.
 3. 그 질문이 `nodes/question-bank.js`에 '준비 중'으로 있었다면 그 줄을 지운다. (같은 id를 쓰면 앞의 다른 노드에서 `next`로 이어 둔 가지가 그대로 살아난다)
 
@@ -17,7 +17,10 @@
 | css, mount(el, ctx) | 화면 스타일과 화면 연결. ctx.log(문장), ctx.mission(id), ctx.toast(문장), ctx.profile.level('e'/'m') 사용 |
 | missions | [{id, short, t, xp}] 노드가 조건을 만족하면 ctx.mission(id) 호출. 3개 권장 |
 | ai | {prompt, checks:[...]} AI와 함께 검증하기 체크리스트 |
-| quiz | {q, o:[...], a, why, hint} |
+| quiz | {q, o:[...], a, why, hint} 초등학생 말투로, 힌트는 실험실에서 무엇을 다시 보라고 알려 주기 |
+| hello | (선택) 노드를 열 때 이름 뒤에 붙는 인사 한 줄. 예: '크리스마스에 찾아오는 따뜻한 바다 이야기, 같이 들어 볼까?' |
+| pre, preText | (선택) 먼저 알면 좋은 노드 id 목록과 묻는 문장 {q, why, yes, no, noToast}. 아직 안 끝낸 선수 노드가 있으면 탐험 전에 예/아니오로 묻는다. 예면 선수 노드 → 퀴즈 뒤 ‘돌아가기’ 카드, 아니오면 noToast를 띄우고 바로 시작. `tools/build_question_graph.py`의 LAB 표에도 같은 관계를 적는다 |
+| record | 탐구 기록장 질문 3~4개. 고르기 {q, o:[보기]} 또는 짧게 쓰기 {q, starter:'문장 시작말', ph:'예시'}. 실험실에서 실제로 보이는 변화를 묻는다. 없으면 공통 질문 3개가 나온다 |
 | snapshot() | {title, values:[[항목,값]], figs:[svg 요소]} '이 결과 기록하기'가 부름 |
 | report | {method, conclude(st, esc), sources:[[제목, 주소]]} 보고서 문장 |
 
@@ -31,7 +34,9 @@
 
 | 클래스 | 쓰임 |
 |---|---|
-| nd-hook | 맨 위 도입 상자 (어디서 출발한 질문인지) |
+| nd-story > .st | 이야기 카드. `.st` 하나가 한 화면, 셸이 이전·다음 버튼을 붙인다. `data-end`(마지막 버튼 글자), `data-goto`(마지막에 내려갈 곳, 기본 .nd-lab) |
+| .st 안: h4, p, .em, .think, .try, svg.pic | 제목, 짧은 문단, 오른쪽 큰 이모지, `<details class="think"><summary>🤔 질문</summary>답</details>`, `<p class="try">🔦 <b>집에서 해 보기</b> …</p>`, 작은 그림 |
+| nd-hook | (예전 방식) 맨 위 도입 상자. 새 노드는 nd-story를 쓴다 |
 | nd-lab | 왼쪽 조종판 + 오른쪽 그림 2단 배치 (좁은 화면에서는 1단) |
 | nd-k, nd-num, nd-btns | 조절 항목 이름과 값, 직접 입력 칸, 버튼 묶음 |
 | nd-verdict (.l2, .big), nd-facts | 판정 상자, 수치 목록 |
@@ -60,6 +65,14 @@
 ## 이동과 이어하기
 
 노드 화면 위 이동 버튼, 떠 있는 `다른 곳으로` 버튼, 로고는 셸이 처리한다. 노드는 따로 할 일이 없다. 다만 노드 상태(슬라이더 값 등)는 모듈 안 변수에 두면 다시 열었을 때 그대로 이어진다 (`mount`가 다시 불려도 값을 초기화하지 않기).
+
+## 초등학생 눈높이 글쓰기
+
+- 한 카드에 한 가지 생각. 문단은 두세 문장, 문장은 짧게, ‘~해요’ 말투.
+- 쉬운 말과 생활 속 비유를 먼저, 용어는 뒤에. 예: “깊은 곳의 차가운 물이 올라와 채워요. 이것을 <b>용승</b>이라고 해요.” 용어가 `data/concepts.js`에 있으면 처음 나오는 곳에 개념 카드 링크가 저절로 걸린다.
+- 카드마다 ‘🤔 생각해 볼까?’나 ‘집에서 해 보기’를 하나쯤 넣어 학생이 먼저 생각하게 한다.
+- 숫자·기준·연도는 출처가 있는 것만 쓰고, 단순화한 곳은 “모형이에요”, “경향이에요”라고 밝힌다.
+- 중학생 수준 내용(식, 전문 용어)은 `nd-deep`의 ‘더 깊이 알아보기 (중학생 도전)’에 둔다.
 
 ## 규칙
 

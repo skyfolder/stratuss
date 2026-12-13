@@ -20,7 +20,7 @@ Lab.concepts([
  short:'적도 근처에서 1년 내내 동쪽에서 서쪽으로 부는 바람',
  body:['적도는 햇빛을 가장 많이 받아 공기가 데워져 위로 올라가요. 그 빈자리를 채우려고 남북쪽에서 공기가 적도로 몰려오는데, 지구가 돌고 있어서 바람이 서쪽으로 휘어요. 그래서 적도 부근에는 늘 동쪽에서 서쪽으로 부는 바람이 생겨요.','옛날 범선이 이 바람을 타고 대서양을 건너 무역을 했기 때문에 ‘무역풍’이라는 이름이 붙었어요. 태평양에서는 이 바람이 따뜻한 바닷물을 서쪽으로 밀어 웜풀을 만들어요.'],
  fig:SV(150,AR+`<rect x="0" y="95" width="520" height="55" fill="#bfdbfe"/><text x="10" y="20" font-size="14" font-weight="700" fill="#1e293b">동쪽 → 서쪽으로 부는 바람</text>${[120,260,400].map(x=>`<line x1="${x+80}" y1="70" x2="${x-10}" y2="70" stroke="#1e293b" stroke-width="4" marker-end="url(#cxa)"/>`).join('')}<text x="10" y="130" font-size="13" fill="#1e293b">서쪽 (아시아)</text><text x="510" y="130" text-anchor="end" font-size="13" fill="#1e293b">동쪽 (남미)</text>`),
- grade:'중학교 과학 · 날씨와 기후',rel:['walker','warm-pool']},
+ grade:'중학교 과학 · 날씨와 기후',rel:['walker','warm-pool','hadley','coriolis']},
 {id:'walker',term:'워커 순환',aliases:[],
  short:'적도 태평양 위에서 공기가 동서로 크게 도는 바퀴',
  body:['따뜻한 서쪽 바다 위에서는 공기가 올라가 비구름을 만들고, 높은 곳에서 동쪽으로 흘러가요. 차가운 동쪽 바다 위에서는 공기가 내려오고, 아래에서는 무역풍이 되어 다시 서쪽으로 돌아와요.','영국 과학자 길버트 워커가 처음 알아내서 워커 순환이라고 불러요. 엘니뇨 때는 이 바퀴가 약해지고 비구름이 동쪽으로 옮겨 가요.'],
@@ -52,6 +52,36 @@ Lab.concepts([
  short:'적도를 따라 바다 속에서 동쪽으로 천천히 달리는 거대한 물결',
  body:['무역풍이 갑자기 약해지면, 서쪽에 쌓여 있던 따뜻한 물이 바다 속 물결처럼 적도를 따라 동쪽으로 이동해요. 이 물결을 켈빈파라고 불러요.','태평양을 건너는 데 두세 달이 걸려서, 바람이 바뀐 뒤 몇 달이 지나야 동쪽 바다가 따뜻해져요. 그래서 과학자들은 켈빈파를 보고 엘니뇨를 미리 예보해요.'],
  grade:'고등학교 지구과학 (중학생 도전)',rel:['thermocline']},
+
+/* ---------- 지구와 우주: 대기대순환 ---------- */
+{id:'sun-altitude',term:'태양 고도',aliases:['태양의 고도'],
+ short:'해가 땅에서 얼마나 높이 떠 있는지를 나타내는 각도',
+ body:['해가 머리 위 높이 떠 있을수록 햇빛이 땅을 똑바로 비추고, 낮게 떠 있을수록 비스듬히 비춰요. 똑바로 비추면 좁은 땅에 빛이 모여 더 뜨거워져요.','같은 날 같은 시각이라도 적도는 태양 고도가 높고, 북극과 남극으로 갈수록 낮아요. 우리나라에서는 여름에 높고 겨울에 낮아서 계절이 생겨요.'],
+ viz(el){mini(el,{label:'태양 고도',min:10,max:90,step:1,val:60,unit:'°'},v=>{const t=v*Math.PI/180,bw=60,L=Math.min(bw/Math.sin(t),400),cx=260,gy=120,dx=Math.cos(t)*110,dy=Math.sin(t)*110;
+   return [SV(150,`<rect y="${gy}" width="520" height="30" fill="#d9d3a8"/><polygon points="${cx-L/2},${gy} ${cx+L/2},${gy} ${cx+L/2-dx},${gy-dy} ${cx-L/2-dx},${gy-dy}" fill="#fde68a"/><line x1="${cx-L/2}" y1="${gy}" x2="${cx+L/2}" y2="${gy}" stroke="#f59e0b" stroke-width="8"/><text x="10" y="20" font-size="14" font-weight="700" fill="#1e293b">빛이 닿는 넓이: ${(1/Math.sin(t)).toFixed(1)}배</text>`),
+   v>=70?'해가 높이 떠서 빛이 좁은 땅에 모여요. 아주 뜨거워요.':v>=35?'조금 비스듬해요. 빛이 조금 넓게 퍼져요.':'해가 낮게 떠서 빛이 아주 넓게 퍼져요. 땅이 잘 데워지지 않아요.']})},
+ grade:'초등학교 6학년 과학 · 계절의 변화',rel:['global-circ']},
+{id:'global-circ',term:'대기대순환',aliases:['대기 대순환'],
+ short:'적도와 극지방의 온도 차이 때문에 지구 전체를 도는 커다란 공기의 흐름',
+ body:['적도는 뜨겁고 극지방은 차가워요. 이 차이를 고르게 하려고 공기는 적도에서 올라가 극 쪽으로 흐르고, 식으면 내려와 다시 돌아와요.','지구가 돌고 있어서 이 흐름은 한 바퀴가 아니라 북반구와 남반구에 각각 세 개의 바퀴(해들리 순환, 페렐 순환, 극 순환)로 나뉘어요. 그래서 위도에 따라 무역풍, 편서풍, 극동풍이 불어요.'],
+ fig:SV(170,AR+`<rect y="140" width="520" height="30" fill="#d9d3a8"/>${[[20,180,'#ef4444','해들리'],[180,340,'#16a34a','페렐'],[340,500,'#3b82f6','극']].map(([a,b,c,t])=>`<rect x="${a+8}" y="40" width="${b-a-16}" height="90" rx="14" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="8 6"/><text x="${(a+b)/2}" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="${c}">${t} 순환</text>`).join('')}<text x="100" y="160" text-anchor="middle" font-size="12" fill="#1e293b">무역풍</text><text x="260" y="160" text-anchor="middle" font-size="12" fill="#1e293b">편서풍</text><text x="420" y="160" text-anchor="middle" font-size="12" fill="#1e293b">극동풍</text><text x="20" y="160" font-size="11" fill="#1e293b">적도</text><text x="500" y="160" text-anchor="end" font-size="11" fill="#1e293b">북극</text>`),
+ grade:'중학교 과학 · 기권과 날씨',rel:['hadley','coriolis','westerlies']},
+{id:'hadley',term:'해들리 순환',aliases:[],
+ short:'적도에서 올라간 공기가 위도 30° 근처에서 내려와 다시 적도로 돌아오는 공기 바퀴',
+ body:['적도에서 데워진 공기는 하늘 높이 올라가 비구름을 만들고, 높은 곳에서 극 쪽으로 흘러가요. 위도 30° 근처에서 식어 내려온 공기는 땅 가까이에서 적도로 돌아가는데, 이 바람이 무역풍이에요.','공기가 내려오는 곳은 구름이 잘 생기지 않아서 사하라 사막처럼 큰 사막이 많아요. 영국의 조지 해들리가 1735년에 처음 설명해서 이런 이름이 붙었어요.'],
+ grade:'중학교 과학 · 기권과 날씨',rel:['trade-wind','global-circ']},
+{id:'coriolis',term:'코리올리 효과',aliases:['코리올리 힘','전향력'],
+ short:'지구가 돌기 때문에 움직이는 공기나 물이 휘어 보이는 효과 (북반구는 오른쪽)',
+ body:['도는 회전판 위에서 공을 똑바로 굴리면, 회전판 위에 앉은 사람 눈에는 공이 휘어 가는 것처럼 보여요. 공이 굴러가는 동안 회전판이 돌았기 때문이에요.','지구도 서쪽에서 동쪽으로 도는 커다란 회전판이에요. 그래서 북반구에서 움직이는 바람과 해류는 가는 방향의 오른쪽으로, 남반구에서는 왼쪽으로 휘어요. 휘는 정도는 극지방에서 가장 크고 적도에서는 거의 없어요.'],
+ viz(el){mini(el,{label:'회전판 빠르기',min:0,max:4,step:.5,val:2},w=>{const R0=.45,a=1+w*w*R0*R0,c=R0*R0-1,T=(-2*R0+Math.sqrt(4*R0*R0-4*a*c))/(2*a);let d='';
+   for(let i=0;i<=20;i++){const t=T*i/20,x=R0+t,y=w*R0*t,r=Math.hypot(x,y),an=Math.atan2(y,x)-w*t,ang=-Math.PI/2+an;d+=(i?'L':'M')+(260+65*r*Math.cos(ang)).toFixed(1)+' '+(75-65*r*Math.sin(ang)).toFixed(1)}
+   return [SV(150,`<circle cx="260" cy="75" r="65" fill="#e0f2fe" stroke="#64748b"/><circle cx="260" cy="75" r="3" fill="#1e293b"/><line x1="260" y1="104" x2="260" y2="140" stroke="#94a3b8" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="#ef4444" stroke-width="4"/><text x="10" y="20" font-size="13" font-weight="700" fill="#1e293b">빨간 길: 회전판 위에서 본 공</text><text x="10" y="140" font-size="12" fill="#64748b">점선: 멈췄을 때</text>`),
+   w===0?'회전판이 멈추면 공은 똑바로 가요.':'회전판이 돌수록 공이 오른쪽(이 그림에서는 왼쪽 아래)으로 더 많이 휘어 보여요.']})},
+ grade:'중학교 과학 · 기권과 날씨 (고등학교 지구과학에서 자세히)',rel:['trade-wind','global-circ']},
+{id:'westerlies',term:'편서풍',aliases:[],
+ short:'위도 30°~60° 사이에서 서쪽에서 동쪽으로 부는 바람',
+ body:['우리나라는 위도 33°~38° 근처라서 편서풍 띠에 있어요. 그래서 구름과 비, 날씨가 대체로 서쪽에서 동쪽으로 옮겨 오고, 봄철 황사도 서쪽에서 날아와요.','하늘 아주 높은 곳에는 편서풍이 특히 세게 부는 제트 기류가 있어요. 서울에서 미국으로 가는 비행기가 돌아올 때보다 빨리 도착하는 것도 이 바람 덕분이에요.'],
+ grade:'중학교 과학 · 기권과 날씨',rel:['global-circ','coriolis']},
 
 /* ---------- 생명과 유전 ---------- */
 {id:'dna',term:'DNA',aliases:[],

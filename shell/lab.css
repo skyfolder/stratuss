@@ -294,3 +294,45 @@ button.logo{background:none;border:0;padding:0;text-align:left;cursor:pointer}
 .wk{text-align:left;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
 .wk:hover{border-color:var(--warm)}.wk span{font-size:13px;color:var(--mute)}.wk i{font-style:normal;font-size:13px;font-weight:700;color:var(--warm);margin-top:4px}
 @media(max-width:600px){.logo small{display:none}.hud{gap:4px}.hud .hbtn{padding:4px 8px;font-size:13px;min-height:34px}.hud .pill{padding:4px 8px;font-size:12px}}
+
+/* ---------- 질문 고르기 · 관심 키워드 · 선수 개념 ---------- */
+.kwbox{margin-top:22px;background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:16px}
+.kwbox h3{font-size:19px;margin-bottom:4px}.kwbox h3 i{color:var(--warm);margin-right:4px}
+.kwrow{display:flex;gap:8px;flex-wrap:wrap}.kwrow input{flex:1 1 220px}
+.prebox{max-width:720px;margin:0 auto;text-align:center;padding:clamp(22px,4vw,40px)}
+.prebox h2{font-size:clamp(24px,3.4vw,34px);margin:12px 0 8px;line-height:1.3}
+.prebox .from{font-size:16px;max-width:52ch;margin:0 auto}
+.prebtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}.prebtns .btn{font-size:16px;padding:12px 20px}
+.prebanner{display:block;background:var(--soft2);border-radius:10px;padding:10px 14px;color:var(--ink)}
+.prebanner i{color:var(--cool);margin-right:4px}
+.linkbtn{background:none;border:0;padding:0;color:var(--warm);font-weight:700;text-decoration:underline;cursor:pointer}
+.retcard{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#1e3a8a,#0f172a);color:#fff;border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.retcard small{display:block;color:#a3e635;font-weight:700}.retcard b{display:block;font-size:19px}.retcard span{color:#cbd5e1;font-size:14px}
+.retcard .btn{background:#fff;color:#0f172a}
+
+/* ---------- 탐구 기록장 ---------- */
+.recbook{background:var(--soft);border-radius:14px;padding:16px;margin-top:20px}
+.recbook h3{font-size:20px;margin-bottom:4px}.recbook h3 i{color:var(--amber)}.recbook h3 small{font-size:14px;color:var(--mute);font-weight:500}
+.rq{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;margin-top:8px}
+.rq>b{display:block;font-size:15px;margin-bottom:6px}
+.rqo{display:flex;flex-wrap:wrap;gap:6px}
+.rchip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 14px;min-height:38px;font-size:14px}
+.rchip:hover{border-color:var(--warm)}.rchip.on{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
+.rqs{display:flex;gap:8px;align-items:center}.rqs .st{flex:none;font-weight:700;color:var(--amber)}.rqs input{flex:1}
+.rep ul.rans{background:#f8fafc;border-radius:8px;padding:8px 8px 8px 26px;margin:6px 0}.rep ul.rans b{color:#1e3a8a;margin-right:4px}
+
+/* ---------- 이야기 카드 (한 화면에 개념 하나) ---------- */
+.nd-story{margin-top:18px;background:var(--panel);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh);padding:clamp(16px,3vw,26px)}
+.nd-story>h3{font-size:14px;font-weight:700;color:var(--cool);letter-spacing:.08em;margin-bottom:8px}
+.nd-story .st{min-height:230px}
+.nd-story .st h4{font-size:clamp(21px,2.8vw,26px);font-weight:900;margin:0 0 10px;line-height:1.3}
+.nd-story .st p{font-size:17px;line-height:1.75;margin:0 0 10px;max-width:60ch}
+.nd-story .st b{background:linear-gradient(transparent 60%,light-dark(#fef08a,#713f12) 60%)}
+.nd-story .em{font-size:44px;line-height:1;float:right;margin:0 0 8px 12px}
+.nd-story svg.pic{width:100%;max-width:520px;height:auto;display:block;margin:6px 0 10px;border-radius:10px}
+.think{clear:both;background:var(--soft2);border-radius:10px;padding:10px 14px;margin-top:8px;font-size:16px}
+.think>b{color:var(--cool);margin-right:4px}
+.think details{margin-top:4px}.think summary{cursor:pointer;color:var(--warm);font-weight:700;min-height:30px}
+.try{clear:both;background:var(--soft);border-radius:10px;padding:10px 14px;margin-top:8px;font-size:16px}.try>b{color:var(--amber);margin-right:4px}
+.stnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+.stnav .dots{display:flex;gap:6px}.stnav .dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.stnav .dots i.on{background:linear-gradient(45deg,#38bdf8,#a3e635)}
